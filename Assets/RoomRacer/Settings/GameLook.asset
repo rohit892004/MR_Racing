@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 056e3dcff841e0783e96c7c0715bfbae, type: 3}
+  m_Name: GameLook
+  m_EditorClassIdentifier: RoomRacer.Game::RoomRacer.GameLook
+  good: {r: 0.18, g: 0.9, b: 0.84, a: 1}
+  warm: {r: 1, g: 0.52, b: 0.1, a: 1}
+  light: {r: 1, g: 0.93, b: 0.78, a: 1}
+  rival: {r: 0.8, g: 0.28, b: 1, a: 1}
+  danger: {r: 1, g: 0.23, b: 0.19, a: 1}
+  portal: {r: 0.25, g: 0.62, b: 1, a: 1}
+  panel: {r: 0.035, g: 0.05, b: 0.14, a: 0.9}
+  panelLight: {r: 0.13, g: 0.17, b: 0.38, a: 0.9}
+  night: {r: 0.012, g: 0.02, b: 0.07, a: 0.8}
+  glow: {fileID: 2100000, guid: bf60d866a74dcb64ab912501bf533585, type: 2}
+  star: {fileID: 2100000, guid: 91de5a62dfc5b4d4588f14fde046a3ba, type: 2}
+  beam: {fileID: 2100000, guid: 49029dc66e9e2a24eac47339f993376b, type: 2}
+  smoke: {fileID: 2100000, guid: a9a1b57de7029954491895a8905c0df1, type: 2}
+  neon: {fileID: 2100000, guid: f9b63ab0f2be2fa478f4b1e50a66a8fe, type: 2}
+  hologram: {fileID: 2100000, guid: c37a0af9201e02a4784c4b3bb768f02d, type: 2}
+  portalDisc: {fileID: 2100000, guid: f2dc7f3b06a10e3458f0b067a02e1b33, type: 2}
+  skidMark: {fileID: 2100000, guid: e4df90c1212a58d43b9bab5176919569, type: 2}
+  letters: {fileID: 11400000, guid: 30c4731c870df704d8f18f73273d2c5a, type: 2}

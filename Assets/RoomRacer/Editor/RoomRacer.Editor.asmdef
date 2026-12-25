@@ -1,0 +1,60 @@
+{
+    "name": "RoomRacer.Editor",
+    "rootNamespace": "RoomRacer",
+    "references": [
+        "Unity.InputSystem",
+        "RoomRacer.Track",
+        "RoomRacer.Car",
+        "RoomRacer.Game",
+        "RoomRacer.TestRoom",
+        "RoomRacer.Quest",
+        "Oculus.VR",
+        "Oculus.VR.Editor",
+        "Oculus.Interaction",
+        "Oculus.Interaction.OVR",
+        "meta.xr.mrutilitykit",
+        "RoomRacer.Online.Rules",
+        "RoomRacer.Online",
+        "RoomRacer.Online.Game",
+        "RoomRacer.Online.Server",
+        "Unity.Netcode.Runtime",
+        "RoomRacer.Online.Relay"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.meta.xr.sdk.core",
+            "expression": "",
+            "define": "ROOMRACER_META_XR"
+        },
+        {
+            "name": "com.meta.xr.mrutilitykit",
+            "expression": "",
+            "define": "ROOMRACER_MRUK"
+        },
+        {
+            "name": "com.meta.xr.sdk.interaction.ovr",
+            "expression": "",
+            "define": "ROOMRACER_ISDK"
+        },
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "2.7.0",
+            "define": "ROOMRACER_NETCODE"
+        },
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "2.0.0",
+            "define": "ROOMRACER_CLOUD"
+        }
+    ],
+    "noEngineReferences": false
+}

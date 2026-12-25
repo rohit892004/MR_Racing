@@ -1,0 +1,41 @@
+{
+    "name": "RoomRacer.Online.Game.Tests",
+    "rootNamespace": "RoomRacer.Tests",
+    "references": [
+        "RoomRacer.Track",
+        "RoomRacer.Car",
+        "RoomRacer.Game",
+        "RoomRacer.Online.Rules",
+        "RoomRacer.Online.Game",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "ROOMRACER_TEST_FRAMEWORK",
+        "ROOMRACER_NETCODE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.test-framework",
+            "expression": "",
+            "define": "ROOMRACER_TEST_FRAMEWORK"
+        },
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "2.7.0",
+            "define": "ROOMRACER_NETCODE"
+        }
+    ],
+    "noEngineReferences": false
+}

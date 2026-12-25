@@ -1,0 +1,317 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 038c51e69f4d832bdd0a6a15d4504c8f, type: 3}
+  m_Name: Story
+  m_EditorClassIdentifier: RoomRacer.Game::RoomRacer.Story
+  chapters:
+  - title: Hello, Giant
+    task: Drive {0} laps
+    goal: 0
+    metres: 16
+    rivalSpeed: 0
+    night: 0
+    portal: 0
+    before:
+    - one1
+    halfway: one2
+    won:
+    - one3
+    lost: []
+  - title: Loose Sparks
+    task: Catch {0} sparks before the battery is empty
+    goal: 1
+    metres: 30
+    rivalSpeed: 0
+    night: 0
+    portal: 0
+    before:
+    - two1
+    - two2
+    halfway: two3
+    won:
+    - two4
+    lost:
+    - two5
+  - title: Echo
+    task: '{0} laps. Be faster than Echo'
+    goal: 2
+    metres: 40
+    rivalSpeed: 0.72
+    night: 0
+    portal: 0
+    before:
+    - three1
+    - three2
+    - three3
+    - three4
+    halfway: 
+    won:
+    - three5
+    lost:
+    - three6
+  - title: Lights Out
+    task: '{0} gates. Each one gives you time'
+    goal: 3
+    metres: 45
+    rivalSpeed: 0
+    night: 1
+    portal: 0
+    before:
+    - four1
+    - four2
+    - four3
+    - four4
+    halfway: 
+    won:
+    - four5
+    lost:
+    - four6
+  - title: The Way Home
+    task: '{0} laps. Beat Echo to open the portal'
+    goal: 2
+    metres: 55
+    rivalSpeed: 0.82
+    night: 1
+    portal: 1
+    before:
+    - five1
+    - five2
+    - five3
+    halfway: 
+    won:
+    - five4
+    lost:
+    - five5
+  lines:
+  - name: open1
+    speaker: 0
+    text: Hello? Is anyone out there?
+    voice: {fileID: 8300000, guid: 2cf9b49c339987291372c8fe113f0786, type: 3}
+  - name: open2
+    speaker: 0
+    text: Okay, Mira. Do not panic. Everything is just... really, really big.
+    voice: {fileID: 8300000, guid: 4e40301c1acceab47de8317f62bf469c, type: 3}
+  - name: open3
+    speaker: 0
+    text: Wait. That is not a mountain. That is a person! Hello up there!
+    voice: {fileID: 8300000, guid: 489eddd136e09f24c3d88635b9800368, type: 3}
+  - name: open4
+    speaker: 0
+    text: I'm Mira. I test cars. My new engine was supposed to make me faster. It
+      made me smaller.
+    voice: {fileID: 8300000, guid: e5b53a61834bd7398e1da7421b5640f1, type: 3}
+  - name: open5
+    speaker: 0
+    text: I think speed can take me home again. But I need a road, and you are the
+      one with the big hands.
+    voice: {fileID: 8300000, guid: 165a44aa9b1081ab3e65a861acaaef2d, type: 3}
+  - name: draw1
+    speaker: 0
+    text: Point at the floor and pull the trigger. Every click is a piece of my road.
+    voice: {fileID: 8300000, guid: 0652ad8f1a2e7ff8d6dadabef25f5d17, type: 3}
+  - name: draw2
+    speaker: 0
+    text: Now bring it back to the first ball, so I can drive in circles.
+    voice: {fileID: 8300000, guid: e1217bdd5301612c2afee8edab08a60d, type: 3}
+  - name: draw3
+    speaker: 0
+    text: Red means I can't drive there. Can you move a ball?
+    voice: {fileID: 8300000, guid: 039b82586fae9c3ebda72c065e767b1d, type: 3}
+  - name: draw4
+    speaker: 0
+    text: Look at that. A real road! You are good at this.
+    voice: {fileID: 8300000, guid: 1ecd2d6247409adcdc1ae54246498062, type: 3}
+  - name: one1
+    speaker: 0
+    text: Let's see what she can do. Right trigger is go. Left stick is steer.
+    voice: {fileID: 8300000, guid: 5c6efe8d099a3443a4f7b6cffc1a693b, type: 3}
+  - name: one2
+    speaker: 0
+    text: Ha! Your floor goes on forever!
+    voice: {fileID: 8300000, guid: 5641a19af87ee0fddb5f15d1f5240fe8, type: 3}
+  - name: one3
+    speaker: 0
+    text: The engine is waking up! Every lap gives it a little more power.
+    voice: {fileID: 8300000, guid: 5e76955c3aa6e89737a868976dc31370, type: 3}
+  - name: two1
+    speaker: 0
+    text: Uh oh. My engine is leaking sparks. They are all over your road.
+    voice: {fileID: 8300000, guid: f63c21ac4e643868a2da6cea6d84791b, type: 3}
+  - name: two2
+    speaker: 0
+    text: Catch them before the battery is empty. And each spark gives me boost.
+      Press A to use it.
+    voice: {fileID: 8300000, guid: 989dd81f7b0e64f338ed8806a7fb3b4b, type: 3}
+  - name: two3
+    speaker: 0
+    text: That's half of them. Keep going!
+    voice: {fileID: 8300000, guid: fb7573ed25e52fd581d455317ac19308, type: 3}
+  - name: two4
+    speaker: 0
+    text: Every single one! Oh, I can feel that.
+    voice: {fileID: 8300000, guid: e6dc75cea4c2b15ce362fc832c3e9d26, type: 3}
+  - name: two5
+    speaker: 0
+    text: And the battery is empty. It's fine. Put me back, and we try again.
+    voice: {fileID: 8300000, guid: 0a3767d721f1417e76c3b24ef1375382, type: 3}
+  - name: three1
+    speaker: 0
+    text: Hold on. Something came through after me.
+    voice: {fileID: 8300000, guid: 0e6983f0631209f552091dcfd249b466, type: 3}
+  - name: three2
+    speaker: 1
+    text: Something came through after me.
+    voice: {fileID: 8300000, guid: 3eca87248f21da596a5f0c28ab89a4cd, type: 3}
+  - name: three3
+    speaker: 0
+    text: That's my voice. And that's my car! It copies everything I do.
+    voice: {fileID: 8300000, guid: 600616a4d0bde31007e3de57de7da8d0, type: 3}
+  - name: three4
+    speaker: 0
+    text: If it gets home before me, there is no way back. So we win. Simple.
+    voice: {fileID: 8300000, guid: b656887313ca8f917d0576fc97a23d1b, type: 3}
+  - name: three5
+    speaker: 0
+    text: Ha! Try to copy that!
+    voice: {fileID: 8300000, guid: 40e0d0ca320e578b00d3ef6b4d0ce090, type: 3}
+  - name: three6
+    speaker: 0
+    text: It's fast. Of course it's fast, it's me. One more time.
+    voice: {fileID: 8300000, guid: 547d4216be00608ba06b7100b854465b, type: 3}
+  - name: four1
+    speaker: 0
+    text: Hey! Who turned off the sun?
+    voice: {fileID: 8300000, guid: 00c1f87cb54ad6a89ee565e148a6777c, type: 3}
+  - name: four2
+    speaker: 1
+    text: Who turned off the sun?
+    voice: {fileID: 8300000, guid: b6cb9a4706804d56051990db2a3d5f88, type: 3}
+  - name: four3
+    speaker: 0
+    text: Echo did. It eats light. Good thing I have headlights.
+    voice: {fileID: 8300000, guid: c991cf7e916b98ac2cfd0e1fb915f497, type: 3}
+  - name: four4
+    speaker: 0
+    text: Follow the gates. Every gate gives us a few more seconds.
+    voice: {fileID: 8300000, guid: 62ec7d7cb9f31a703fc750fda681d8d4, type: 3}
+  - name: four5
+    speaker: 0
+    text: We made it. And look! I know that light. That's the way home.
+    voice: {fileID: 8300000, guid: fe66e095bf369dfab57c4f5107e5edd9, type: 3}
+  - name: four6
+    speaker: 0
+    text: Too dark, too slow. Shake it off. Again.
+    voice: {fileID: 8300000, guid: 9e845c23dcb81b6bb44d7cb4b01ba4d0, type: 3}
+  - name: five1
+    speaker: 0
+    text: This is it, giant. When I win this race, the portal opens.
+    voice: {fileID: 8300000, guid: 6bc974e89a3faa9a6578b5a27156e4de, type: 3}
+  - name: five2
+    speaker: 1
+    text: When I win this race, the portal opens.
+    voice: {fileID: 8300000, guid: bb80d61210a82e029a984e70a8616d31, type: 3}
+  - name: five3
+    speaker: 0
+    text: Not today, Echo.
+    voice: {fileID: 8300000, guid: 930077ed3fcb6f3439f94289d06131e3, type: 3}
+  - name: five4
+    speaker: 0
+    text: The portal is open! Drive me through it! Full speed!
+    voice: {fileID: 8300000, guid: 49d0130db82e8493326f58203ad27fde, type: 3}
+  - name: five5
+    speaker: 0
+    text: No, no, no. The light is still there. We can still do this.
+    voice: {fileID: 8300000, guid: 28bf40431a9d8d949bc4d7923328bf6a, type: 3}
+  - name: end1
+    speaker: 0
+    text: Hello? Giant? Can you hear me?
+    voice: {fileID: 8300000, guid: 5a322801bf9d763e0d599dea55ad4700, type: 3}
+  - name: end2
+    speaker: 0
+    text: I'm home. Everything has the right size again. My coffee is still warm!
+    voice: {fileID: 8300000, guid: 91ed4ffd2b9b3e9f9a17688dc2c73e62, type: 3}
+  - name: end3
+    speaker: 0
+    text: I sent you something. It's only a toy. But it's fast, and now it's yours.
+    voice: {fileID: 8300000, guid: b6c7cf95bf8608809d86c33b469e469c, type: 3}
+  - name: end4
+    speaker: 0
+    text: Thank you for the roads.
+    voice: {fileID: 8300000, guid: d20612f6f6ae1217ea1781bfa62b7e4d, type: 3}
+  - name: low
+    speaker: 0
+    text: Battery is low. Hurry!
+    voice: {fileID: 8300000, guid: d0697100e555b12eeba9cce5c00c9c68, type: 3}
+  - name: last
+    speaker: 0
+    text: Last lap! Everything you've got!
+    voice: {fileID: 8300000, guid: 407547df33346473aade7f240432b4d3, type: 3}
+  - name: behind
+    speaker: 0
+    text: It's ahead of us! Boost!
+    voice: {fileID: 8300000, guid: 92350291dd87d53aeaa8bf06e1d9bc9c, type: 3}
+  - name: ahead
+    speaker: 0
+    text: Bye bye, copy cat!
+    voice: {fileID: 8300000, guid: 1de49889302b7781d384b7600d76c218, type: 3}
+  - name: back1
+    speaker: 0
+    text: Okay, back on the road.
+    voice: {fileID: 8300000, guid: 3a6555189bf98240e8f9cd891f773364, type: 3}
+  - name: back2
+    speaker: 0
+    text: That was not the road.
+    voice: {fileID: 8300000, guid: 78bd34f73641c8dc40b0f56b883190f1, type: 3}
+  - name: back3
+    speaker: 0
+    text: I meant to do that.
+    voice: {fileID: 8300000, guid: f18c58d7f361282e92ef0bf054dfd9f1, type: 3}
+  - name: jump
+    speaker: 0
+    text: Yes! We are flying!
+    voice: {fileID: 8300000, guid: 5d948b1156bbeb59e24d59f4eb1ed262, type: 3}
+  - name: record
+    speaker: 0
+    text: New record!
+    voice: {fileID: 8300000, guid: fc4aa4dc1acab5df2db2a8d0aa2da737, type: 3}
+  - name: idle
+    speaker: 0
+    text: Any time you're ready, giant.
+    voice: {fileID: 8300000, guid: 6fe71fa418a8776de8d449d130d86596, type: 3}
+  - name: free
+    speaker: 0
+    text: No race, no rush. Just you, me and the road.
+    voice: {fileID: 8300000, guid: 657b629e0137e3dbcdd08733c1f59ed3, type: 3}
+  - name: hold1
+    speaker: 0
+    text: Can you put me on the start line? Pick me up. Gently, please.
+    voice: {fileID: 8300000, guid: 8e8c48cdca7d8a4ffa35faa606ab23c4, type: 3}
+  - name: hold2
+    speaker: 0
+    text: Whoa! That is high. That is really high.
+    voice: {fileID: 8300000, guid: 74978b9a50e3b35ead0f9878c7001a9d, type: 3}
+  - name: hold3
+    speaker: 0
+    text: Giant! I'm upside down!
+    voice: {fileID: 8300000, guid: 8035eeb04678e41dbe974056dee4701c, type: 3}
+  - name: hold4
+    speaker: 0
+    text: Please don't shake the car. I get car sick.
+    voice: {fileID: 8300000, guid: 722357ff150adc0e9558eaddbbea69e3, type: 3}
+  - name: hold5
+    speaker: 0
+    text: Wow. You have very big eyes.
+    voice: {fileID: 8300000, guid: 85be65a0e3f866e945d72992c8aba820, type: 3}
+  - name: hold6
+    speaker: 0
+    text: Perfect parking. Thank you, giant.
+    voice: {fileID: 8300000, guid: 55592031add80ae5b36d791c7c7fad61, type: 3}

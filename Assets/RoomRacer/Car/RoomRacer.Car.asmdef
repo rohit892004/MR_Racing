@@ -1,0 +1,23 @@
+{
+    "name": "RoomRacer.Car",
+    "rootNamespace": "RoomRacer",
+    "references": [
+        "RoomRacer.Track",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "ROOMRACER_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db109796668c8b4058cb0166784aa1c1, type: 3}
+  m_Name: Online
+  m_EditorClassIdentifier: RoomRacer.Online::RoomRacer.Online.OnlineSettings
+  desk: {fileID: 7770157628146232426, guid: 88072cf83b2fdee4f8dd0028ba40e815, type: 3}
+  room: {fileID: 2305021379179191383, guid: 6d476def230fb174b80231780a3d3b6b, type: 3}
+  car: {fileID: 11400000, guid: fc20a66242a897f48b4967bc0a38b0e2, type: 2}
+  servers: 
+  newerServers: 

@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1264fd36efcbbed362a9a79949a11bac, type: 3}
+  m_Name: SoundBook
+  m_EditorClassIdentifier: RoomRacer.Game::RoomRacer.SoundBook
+  sounds: 1
+  music: 0.7
+  car: 1
+  calm: {fileID: 8300000, guid: 4ee8249a695bf14165e8e40c24126fcd, type: 3}
+  race: {fileID: 8300000, guid: dc7323d4a1df35078f80eacf626b7a5d, type: 3}
+  dark: {fileID: 8300000, guid: e87063a602c0f60f3ec4a38e8ad7a5c1, type: 3}
+  final: {fileID: 8300000, guid: 2f584194a225511de8b00cb6fddb74fb, type: 3}
+  motor: {fileID: 8300000, guid: a6c7f876bef195978e3bae7e83c2cdb6, type: 3}
+  whine: {fileID: 8300000, guid: 30f6246acf933c3d1ec8429fe30d7976, type: 3}
+  roll: {fileID: 8300000, guid: 9c3e1bbd38ebae1e4bdbccfe10942ffa, type: 3}
+  skid: {fileID: 8300000, guid: f960adf4930c7d8d17b9c99a3cb6c333, type: 3}
+  jet: {fileID: 8300000, guid: 2b3e20f6e82e2d052086654a85252471, type: 3}
+  portalHum: {fileID: 8300000, guid: 0633c80be761e5ceaa1488e6aa9dc4c0, type: 3}
+  entries:
+  - sound: 0
+    clips:
+    - {fileID: 8300000, guid: 9e634bf2604bbff2fc18e4cc27881fbb, type: 3}
+    volume: 0.6
+  - sound: 1
+    clips:
+    - {fileID: 8300000, guid: da517bf594909aa96c5ad7c3b25dc90f, type: 3}
+    volume: 0.45
+  - sound: 2
+    clips:
+    - {fileID: 8300000, guid: b729f9c720920efe7af8afc95ad40692, type: 3}
+    volume: 0.6
+  - sound: 3
+    clips:
+    - {fileID: 8300000, guid: 3d8d56e871c8d47af9db193508265949, type: 3}
+    volume: 0.5
+  - sound: 4
+    clips:
+    - {fileID: 8300000, guid: 58f4f6a52e34e645d06d4c302ef2e3b7, type: 3}
+    volume: 0.45
+  - sound: 5
+    clips:
+    - {fileID: 8300000, guid: a722ea8cd7537c89f83865eeda68a52e, type: 3}
+    volume: 0.7
+  - sound: 6
+    clips:
+    - {fileID: 8300000, guid: 3e1c0b32678814c8216f40ae8554d363, type: 3}
+    volume: 0.55
+  - sound: 7
+    clips:
+    - {fileID: 8300000, guid: e39d39a7dd067928a80069578ff1d73e, type: 3}
+    volume: 0.7
+  - sound: 8
+    clips:
+    - {fileID: 8300000, guid: 18e5c110f82850fa5eb3ef7af2d7a865, type: 3}
+    volume: 0.5
+  - sound: 9
+    clips:
+    - {fileID: 8300000, guid: d5181b914346f353bf72bf5105d4892e, type: 3}
+    volume: 0.65
+  - sound: 10
+    clips:
+    - {fileID: 8300000, guid: 19e08cd3dc204e133ed33299f468d4b3, type: 3}
+    volume: 0.6
+  - sound: 11
+    clips:
+    - {fileID: 8300000, guid: c0b5de5fd852d9d3beb11a18a9bcaa37, type: 3}
+    volume: 0.85
+  - sound: 12
+    clips:
+    - {fileID: 8300000, guid: 60de9cd6caf2b85f0474ae7020158da0, type: 3}
+    volume: 0.7
+  - sound: 13
+    clips:
+    - {fileID: 8300000, guid: 435614e3c3f37b2300b302baf7a0f1b2, type: 3}
+    volume: 0.35
+  - sound: 14
+    clips:
+    - {fileID: 8300000, guid: df7dfd8b0e87a12fd4af20dd07c77058, type: 3}
+    volume: 0.8
+  - sound: 15
+    clips:
+    - {fileID: 8300000, guid: 8a28a42d1307bb1874a93e393e4e4456, type: 3}
+    volume: 0.7
+  - sound: 16
+    clips:
+    - {fileID: 8300000, guid: 878432482c71121bb658404db2547ba2, type: 3}
+    - {fileID: 8300000, guid: 4a854696f2daf46eedf0b7a45e6ccc70, type: 3}
+    volume: 0.7
+  - sound: 17
+    clips:
+    - {fileID: 8300000, guid: 263ce800b58d3e6c0abea69de8df694e, type: 3}
+    volume: 0.6
+  - sound: 18
+    clips:
+    - {fileID: 8300000, guid: 54e1c81237bc6e358803839bc7013085, type: 3}
+    volume: 0.7
+  - sound: 19
+    clips:
+    - {fileID: 8300000, guid: 661bd96a4a76817bea830eec96788413, type: 3}
+    volume: 0.9
+  - sound: 20
+    clips:
+    - {fileID: 8300000, guid: 74587b1958d80cbfbdf918244fed0495, type: 3}
+    volume: 0.7
+  - sound: 21
+    clips:
+    - {fileID: 8300000, guid: d39c8110ad6c0c854fa11409385666a2, type: 3}
+    volume: 0.9
+  - sound: 22
+    clips:
+    - {fileID: 8300000, guid: 766b928d2ee670f892398d554c5da796, type: 3}
+    volume: 1
+  - sound: 23
+    clips:
+    - {fileID: 8300000, guid: 1129b9f802904c79273e5b69364d7eb6, type: 3}
+    volume: 0.35
+  - sound: 24
+    clips:
+    - {fileID: 8300000, guid: 2e334d5e903ae57f3c03858d00cc2f41, type: 3}
+    volume: 0.3
+  - sound: 25
+    clips:
+    - {fileID: 8300000, guid: 28956f0f0371cc247a67a8472e4d5bbd, type: 3}
+    volume: 0.7
+  - sound: 26
+    clips:
+    - {fileID: 8300000, guid: 31b2d0d0cddefc498498067b7d97e94e, type: 3}
+    volume: 0.6
+  - sound: 27
+    clips:
+    - {fileID: 8300000, guid: d30ce5a8fe216f9351c5adb564ded485, type: 3}
+    volume: 0.7

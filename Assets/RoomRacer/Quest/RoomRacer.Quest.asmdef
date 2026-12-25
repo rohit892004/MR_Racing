@@ -1,0 +1,40 @@
+{
+    "name": "RoomRacer.Quest",
+    "rootNamespace": "RoomRacer",
+    "references": [
+        "RoomRacer.Track",
+        "RoomRacer.Car",
+        "RoomRacer.Game",
+        "Oculus.VR",
+        "Oculus.Interaction",
+        "Oculus.Interaction.OVR",
+        "meta.xr.mrutilitykit"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ROOMRACER_META_XR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.meta.xr.sdk.core",
+            "expression": "",
+            "define": "ROOMRACER_META_XR"
+        },
+        {
+            "name": "com.meta.xr.mrutilitykit",
+            "expression": "",
+            "define": "ROOMRACER_MRUK"
+        },
+        {
+            "name": "com.meta.xr.sdk.interaction.ovr",
+            "expression": "",
+            "define": "ROOMRACER_ISDK"
+        }
+    ],
+    "noEngineReferences": false
+}

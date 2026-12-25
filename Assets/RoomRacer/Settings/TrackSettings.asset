@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc4b2d267ba5d036e8421e42dcd88a2f, type: 3}
+  m_Name: TrackSettings
+  m_EditorClassIdentifier: RoomRacer.Track::RoomRacer.TrackSettings
+  width: 0.45
+  sampleStep: 0.05
+  lift: 0.015
+  rampRounding: 0.1
+  easySlope: 32
+  followRoom: 1
+  minPointGap: 0.25
+  closeDistance: 0.25
+  pointerRange: 8
+  steepestSurface: 42
+  maxSlope: 45
+  minTurnRadius: 0.35
+  minHeadroom: 0.25
+  roomLayers:
+    serializedVersion: 2
+    m_Bits: 51

@@ -1,0 +1,37 @@
+{
+    "name": "RoomRacer.Online.Server",
+    "rootNamespace": "RoomRacer.Online",
+    "references": [
+        "RoomRacer.Online.Rules",
+        "RoomRacer.Online",
+        "Unity.Netcode.Runtime",
+        "RoomRacer.Online.Relay"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "LinuxStandalone64",
+        "macOSStandalone",
+        "WindowsStandalone64"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ROOMRACER_NETCODE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "2.7.0",
+            "define": "ROOMRACER_NETCODE"
+        },
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "2.0.0",
+            "define": "ROOMRACER_CLOUD"
+        }
+    ],
+    "noEngineReferences": false
+}

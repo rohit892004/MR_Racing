@@ -1,0 +1,27 @@
+{
+    "name": "RoomRacer.RoomReport",
+    "rootNamespace": "RoomRacer",
+    "references": [
+        "RoomRacer.Track",
+        "RoomRacer.Quest",
+        "Oculus.VR",
+        "Oculus.Interaction",
+        "Oculus.Interaction.OVR",
+        "meta.xr.mrutilitykit",
+        "RoomRacer.Car",
+        "Unity.InputSystem",
+        "RoomRacer.Game",
+        "RoomRacer.Online.Rules",
+        "RoomRacer.Online",
+        "RoomRacer.Online.Game"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

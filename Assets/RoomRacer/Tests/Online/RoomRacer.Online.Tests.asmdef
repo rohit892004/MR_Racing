@@ -1,0 +1,31 @@
+{
+    "name": "RoomRacer.Online.Tests",
+    "rootNamespace": "RoomRacer.Tests",
+    "references": [
+        "RoomRacer.Online.Rules",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "ROOMRACER_TEST_FRAMEWORK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.test-framework",
+            "expression": "",
+            "define": "ROOMRACER_TEST_FRAMEWORK"
+        }
+    ],
+    "noEngineReferences": false
+}

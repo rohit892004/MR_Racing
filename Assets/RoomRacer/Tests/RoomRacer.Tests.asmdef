@@ -1,0 +1,34 @@
+{
+    "name": "RoomRacer.Tests",
+    "rootNamespace": "RoomRacer.Tests",
+    "references": [
+        "RoomRacer.Track",
+        "RoomRacer.Car",
+        "RoomRacer.Game",
+        "RoomRacer.TestRoom",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "ROOMRACER_TEST_FRAMEWORK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.test-framework",
+            "expression": "",
+            "define": "ROOMRACER_TEST_FRAMEWORK"
+        }
+    ],
+    "noEngineReferences": false
+}
