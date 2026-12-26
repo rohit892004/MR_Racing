@@ -41,6 +41,10 @@ namespace RoomRacer
 
         public readonly List<int> triangles = new List<int>();
 
+        /// <summary>On a loop the pattern is stretched a touch, so a whole number of arrows fits and the start line has no jump.</summary>
+        public static float Stretch(TrackPath path, float arrowSpacing) => path.IsClosed && arrowSpacing > 0f && path.Length > 0f
+            ? Mathf.Max(1f, Mathf.Round(path.Length / arrowSpacing)) * arrowSpacing / path.Length : 1f;
+
         /// <summary>Pass 0 as the edge width for a road without edges.</summary>
         public void Fill(TrackPath path, float edgeWidth, float arrowSpacing, int previewFromSegment)
         {
@@ -51,11 +55,7 @@ namespace RoomRacer
             triangles.Clear();
             if (path.Samples.Count < 2) return;
 
-            // On a loop, stretch the pattern a touch so a whole number of arrows fits and the start line has no jump.
-            float stretch = 1f;
-            if (path.IsClosed && arrowSpacing > 0f)
-                stretch = Mathf.Max(1f, Mathf.Round(path.Length / arrowSpacing)) * arrowSpacing / path.Length;
-
+            float stretch = Stretch(path, arrowSpacing);
             AddStrip(path, Side.Left(edgeWidth), Side.Right(edgeWidth), false, stretch, previewFromSegment);
             if (edgeWidth > 0f)
             {

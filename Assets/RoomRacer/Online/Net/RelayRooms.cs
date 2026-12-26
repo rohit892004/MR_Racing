@@ -48,11 +48,23 @@ namespace RoomRacer.Online
         /// <summary>What it does, for finding out what went wrong.</summary>
         public Action<string> Log { get; set; } = text => { };
 
+        /// <summary>
+        /// Only rooms with the same word here are found. Empty in the game. Tests use a word of their own, so no player ever ends
+        /// up in a test.
+        /// </summary>
+        public string Circle { get; set; } = "";
+
         /// <summary>The cloud knows this headset, so rooms can be opened and found.</summary>
         public abstract bool IsReady { get; }
 
         /// <summary>Why it isn't ready, for the player. Empty while it is only not ready yet.</summary>
         public abstract string Trouble { get; }
+
+        /// <summary>The cloud gave this headset a number, and still has it.</summary>
+        public abstract bool IsKnown { get; }
+
+        /// <summary>Deletes that number, here and in the cloud. Says at the end whether it worked.</summary>
+        public abstract void Forget(Action<bool> done);
 
         /// <summary>From now on it looks for rooms and tells this finder about them. Null stops that.</summary>
         public abstract void LookFor(Finder finder);

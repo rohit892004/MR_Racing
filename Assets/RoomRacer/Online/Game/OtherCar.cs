@@ -35,12 +35,13 @@ namespace RoomRacer.Online
             Color color = CarColors.Of(seat);
             home = new GameObject($"Player {seat + 1}").transform;
             solid = new CarCopy(model, home);
-            paint = new PaintJob(solid.Transform.gameObject, color);
+            paint = new PaintJob(solid.Transform.gameObject, seat);
             ghostPaint = new Material(look.hologram);
             ghostPaint.SetColor(BaseColor, color);
             ghostPaint.SetFloat(Visible, 0.8f);
             ghostPaint.SetFloat(Tear, 0f);
             ghost = new CarCopy(model, home, ghostPaint);
+            CarNumber.Show(ghost.Transform.gameObject, seat + 1);
             ghost.Show(false);
             tag = new NameTag(home, look, color);
 
@@ -101,7 +102,7 @@ namespace RoomRacer.Online
         {
             paint.Dispose();
             Object.Destroy(ghostPaint);
-            Object.Destroy(home.gameObject);
+            if (home != null) Object.Destroy(home.gameObject);
         }
     }
 }

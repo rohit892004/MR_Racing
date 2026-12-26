@@ -53,7 +53,13 @@ namespace RoomRacer.SetupCheck
                     return true;
                 case "server":
                     // The menu items under Room Racer > Server.
-                    Note("commands.txt", $"{command}: {EditorApplication.ExecuteMenuItem("Room Racer/Server/" + command.Substring(7))}");
+                    Scenario.StopLeftOvers();
+                    string told = "FAILED, the console tells why";
+                    UnityEngine.Application.LogCallback listen = (text, trace, type) => { if (text.StartsWith("Server for ")) told = text; };
+                    UnityEngine.Application.logMessageReceived += listen;
+                    try { EditorApplication.ExecuteMenuItem("Room Racer/Server/" + command.Substring(7)); }
+                    finally { UnityEngine.Application.logMessageReceived -= listen; }
+                    Note("commands.txt", $"{command}: {told}");
                     return true;
                 case "awake":
                     File.WriteAllText(Out + "awake.txt", DateTime.UtcNow.AddMinutes(int.Parse(words[1])).Ticks.ToString());

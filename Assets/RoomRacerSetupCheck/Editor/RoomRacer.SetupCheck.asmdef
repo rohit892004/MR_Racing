@@ -13,7 +13,8 @@
         "RoomRacer.RoomReport",
         "RoomRacer.Game",
         "RoomRacer.Car",
-        "RoomRacer.Online.Rules"
+        "RoomRacer.Online.Rules",
+        "Oculus.Platform"
     ],
     "includePlatforms": [
         "Editor"

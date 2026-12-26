@@ -39,6 +39,9 @@ namespace RoomRacer
 
         public abstract bool ClearPressed { get; }
 
+        /// <summary>What the player points with, for a sign.</summary>
+        public virtual string Pointer => "it";
+
         /// <summary>Whether to draw the line from the device to the surface.</summary>
         public virtual bool ShowsRay => true;
 

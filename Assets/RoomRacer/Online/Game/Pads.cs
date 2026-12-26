@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace RoomRacer.Online
 {
     /// <summary>What this player steers with, for the others to see.</summary>
@@ -9,8 +7,14 @@ namespace RoomRacer.Online
         {
             get
             {
-                if (!Pad.IsConnected) return Application.isMobilePlatform ? PadKind.QuestControllers : PadKind.Keyboard;
-                switch (Pad.Brand)
+                switch (InHands.Kind)
+                {
+                    case InputKind.None: return PadKind.None;
+                    case InputKind.QuestControllers: return PadKind.QuestControllers;
+                    case InputKind.Keyboard: return PadKind.Keyboard;
+                    case InputKind.Joystick: return PadKind.Joystick;
+                }
+                switch (InHands.Brand)
                 {
                     case PadBrand.Xbox: return PadKind.Xbox;
                     case PadBrand.PlayStation: return PadKind.PlayStation;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 
 namespace RoomRacer
@@ -5,9 +6,12 @@ namespace RoomRacer
     /// <summary>The page with the settings. A press changes a line, and so does pushing the stick to the side.</summary>
     public sealed class SettingsMenu
     {
-        const string Privacy = "Playing alone, nothing leaves this headset. Playing together, the others see a made-up name, your car and which kind of "
-            + "controller you use. For friends in other places, Unity's servers pass that on. They see the internet address of your headset and give it a "
-            + "number. Your room, your real name and your voice are never sent.";
+        /// <summary>What goes out of the headset when somebody plays with others. The game asks once before it does that.</summary>
+        public const string OnlinePrivacy = "Playing together, the others see a made-up name, your car and which kind of controller you use. For friends in other "
+            + "places, Unity's servers pass that on. They see the internet address of your headset and give it a number. Your room, your real name and your "
+            + "voice are never sent.";
+
+        const string Privacy = "Playing alone, the game sends nothing to us or to other players. " + OnlinePrivacy;
 
         readonly PadMenu pads = new PadMenu();
 
@@ -19,7 +23,7 @@ namespace RoomRacer
             yield return null;
             for (;;)
             {
-                page.items = new[] { "Driving help", "Road", "Music", "Sounds", "Voices", "Controller", "Privacy" };
+                page.items = new[] { "Driving help", "Road", "Music", "Sounds", "Voices", "Controllers", "Privacy" };
                 page.details = new[]
                 {
                     stage.Help.enabled ? "on" : "off", RoadSize.Name, Volumes.Show(Volumes.Music), Volumes.Show(Volumes.Effects), Volumes.Show(Volumes.Voices), PadMenu.Status, "[next]",
@@ -47,7 +51,7 @@ namespace RoomRacer
                         continue;
                     case 6:
                         if (!pressed) continue;
-                        yield return stage.Choose(new CardPage { title = "Privacy", text = Privacy, items = new[] { "OK" } }, true);
+                        yield return ShowPrivacy(stage);
                         stage.Card.Show(page);
                         yield return null;
                         continue;
@@ -56,6 +60,16 @@ namespace RoomRacer
             }
             Sounds.Play(Sound.Undo);
             stage.Card.Hide();
+        }
+
+        static IEnumerator ShowPrivacy(Stage stage)
+        {
+            int before = stage.Picked;
+            GameMode known = Array.Find(stage.Modes, mode => mode.IsKnownOutside);
+            string[] items = known == null ? new[] { "OK" } : new[] { "OK", "Delete my number" };
+            yield return stage.Choose(new CardPage { title = "Privacy", text = Privacy, items = items }, true);
+            if (stage.Picked == 1) yield return known.Forget(stage);
+            stage.Picked = before;
         }
     }
 }

@@ -13,7 +13,8 @@ namespace RoomRacer
     {
         const string OpenTestRoom = "Room Racer/Open Test Room";
         const string OpenQuestScene = "Room Racer/Open Quest Scene";
-        const string AddCar = "Room Racer/Add Car From Selected Model";
+        const string AddCar = "Room Racer/Add The Car";
+        const string AddOtherCar = "Room Racer/Add Car From Selected Model";
         const string AddGame = "Room Racer/Add The Game";
         const string AddHands = "Room Racer/Add Hands";
         const string BringUpToDate = "Room Racer/Bring Up To Date";
@@ -48,24 +49,34 @@ namespace RoomRacer
         [MenuItem(AddCar)]
         static void AddCarClicked()
         {
+            if (!UsesUrp() || !HasTrack()) return;
+            if (CarMaker.MakeOwn()) Selection.activeObject = CarMaker.AddToScene();
+            else Say("The model of the car is missing. Import the kit again.");
+        }
+
+        [MenuItem(AddOtherCar)]
+        static void AddOtherCarClicked()
+        {
             GameObject model = SelectedModel();
-            if (model == null && !CarMaker.Exists)
+            if (model == null)
             {
                 Say("Click your car model in the Project window first, then click this again.");
                 return;
             }
-            if (!UsesUrp()) return;
-            if (Object.FindAnyObjectByType<TrackBuilder>() == null)
-            {
-                Say("Open the test room or the Quest scene first. The car needs a track to drive on.");
-                return;
-            }
+            if (!UsesUrp() || !HasTrack()) return;
 
             // A model that stands in the scene makes room for the toy.
-            GameObject standIn = model != null ? PrefabUtility.GetOutermostPrefabInstanceRoot(Selection.activeGameObject) : null;
-            if (model != null) CarMaker.MakeFrom(model);
+            GameObject standIn = PrefabUtility.GetOutermostPrefabInstanceRoot(Selection.activeGameObject);
+            CarMaker.MakeFrom(model);
             Selection.activeObject = CarMaker.AddToScene();
             if (standIn != null) Undo.DestroyObjectImmediate(standIn);
+        }
+
+        static bool HasTrack()
+        {
+            if (Object.FindAnyObjectByType<TrackBuilder>() != null) return true;
+            Say("Open the test room or the Quest scene first. The car needs a track to drive on.");
+            return false;
         }
 
         [MenuItem(AddGame)]
@@ -74,7 +85,7 @@ namespace RoomRacer
             if (!UsesUrp()) return;
             if (Object.FindAnyObjectByType<TrackBuilder>() == null || Object.FindAnyObjectByType<CarOnTrack>() == null)
             {
-                Say("The game needs a track and a car. Open the test room or the Quest scene, and add your car first.");
+                Say("The game needs a track and a car. Open the test room or the Quest scene, and add the car first.");
                 return;
             }
             Selection.activeObject = GameMaker.AddToScene();
@@ -86,7 +97,7 @@ namespace RoomRacer
             var racer = Object.FindAnyObjectByType<CarOnTrack>();
             if (racer == null)
             {
-                Say("Hands need a car to hold. Open the test room or the Quest scene, and add your car first.");
+                Say("Hands need a car to hold. Open the test room or the Quest scene, and add the car first.");
                 return;
             }
             GameMaker.BringUpToDate();
@@ -128,6 +139,7 @@ namespace RoomRacer
         [MenuItem(OpenTestRoom, true)]
         [MenuItem(OpenQuestScene, true)]
         [MenuItem(AddCar, true)]
+        [MenuItem(AddOtherCar, true)]
         [MenuItem(AddGame, true)]
         [MenuItem(AddHands, true)]
         [MenuItem(BringUpToDate, true)]

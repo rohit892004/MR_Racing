@@ -151,13 +151,16 @@ namespace RoomRacer
             foreach (InputDevice one in resting) InputSystem.DisableDevice(one);
             yield return Until(() => Title() == "ROOM RACER", 20f, "the main menu is there");
             yield return Choose("Settings");
-            Check(!Pad.IsConnected, "no gamepad yet");
+            Check(!Pad.IsConnected, $"no gamepad yet, in hands: {InHands.Kind}");
             yield return snap("01_none");
 
             InputDevice xbox = Add("XInputControllerWindows");
             yield return new WaitForSecondsRealtime(0.3f);
             Check(Pad.Brand == PadBrand.Xbox, $"Xbox: {Pad.Name}, {Pad.Brand}, gas {Pad.Label(PadUse.Gas)}");
+            Check(InHands.Kind == InputKind.Gamepad && InHands.Brand == PadBrand.Xbox, $"it counts without a push: {InHands.Now?.Name}");
             Pad.Map.Reset();
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return snap("01b_found");
             yield return Choose("Controller");
             yield return snap("02_xbox");
             yield return Choose("Try it out");
@@ -178,7 +181,7 @@ namespace RoomRacer
             yield return new WaitForSecondsRealtime(1.3f);
             Push(xbox, "buttonEast", 0f);
             yield return new WaitForSecondsRealtime(0.4f);
-            Check(Title() == "Controller", $"holding B goes back, now {Title()}");
+            Check(Title() == "Controllers", $"holding B goes back, now {Title()}");
 
             yield return Choose("Change the buttons");
             yield return snap("04_change");
@@ -208,6 +211,7 @@ namespace RoomRacer
             yield return new WaitForSecondsRealtime(3.3f);
             yield return Tap(strange, "button4");
             Check(Pad.Brand == PadBrand.Other, $"unknown: {Pad.Name}, {Pad.Brand}, layout {strange.layout}");
+            Check(InHands.Kind == InputKind.Joystick, $"it is a joystick: {InHands.Kind}, {InHands.There.Count} kinds are there");
             foreach (PadUse use in PadMap.Changeable) Show.Say($"   {use}: {string.Join(", ", Pad.Map.PathsFor(use))} = {Pad.Label(use)}");
             Check(Pad.Map.PathsFor(PadUse.Gas).Count > 0 && Pad.Map.PathsFor(PadUse.Boost).Count > 0, "the unknown gamepad has buttons for gas and boost");
             yield return snap("10_unknown");
@@ -228,7 +232,7 @@ namespace RoomRacer
             Remove(sony);
             Remove(xbox);
             yield return new WaitForSecondsRealtime(0.4f);
-            Check(!Pad.IsConnected, "all are gone");
+            Check(!Pad.IsConnected && InHands.Kind == InputKind.Keyboard, $"all are gone, back to {InHands.Kind}");
             yield return snap("12_gone");
             xbox = Add("XInputControllerWindows");
             yield return Tap(xbox, "buttonNorth");
@@ -237,6 +241,13 @@ namespace RoomRacer
             Check(Pad.Map.PathsFor(PadUse.Gas)[0] == "rightTrigger", $"the usual buttons are back: {Pad.Label(PadUse.Gas)}");
             buttons.Do("back", "back");
             yield return new WaitForSecondsRealtime(0.8f);
+
+            // In the main menu: the sign for a joystick, and for the gamepad when it comes again.
+            strange = AddStrange();
+            yield return Tap(strange, "button4");
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return snap("13_joystick");
+            Remove(strange);
 
             // Driving, and then the battery is empty.
             if (game.Stage.Builder.Layout.Points.Count == 0) makeRoad();

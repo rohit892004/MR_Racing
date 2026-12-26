@@ -18,7 +18,9 @@
         "RoomRacer.Online.Game",
         "RoomRacer.Online.Server",
         "Unity.Netcode.Runtime",
-        "RoomRacer.Online.Relay"
+        "RoomRacer.Online.Relay",
+        "RoomRacer.Store",
+        "Oculus.Platform"
     ],
     "includePlatforms": [
         "Editor"
@@ -54,6 +56,11 @@
             "name": "com.unity.services.multiplayer",
             "expression": "2.0.0",
             "define": "ROOMRACER_CLOUD"
+        },
+        {
+            "name": "com.meta.xr.sdk.platform",
+            "expression": "",
+            "define": "ROOMRACER_PLATFORM"
         }
     ],
     "noEngineReferences": false

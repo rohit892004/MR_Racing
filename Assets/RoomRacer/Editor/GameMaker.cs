@@ -52,6 +52,7 @@ namespace RoomRacer
                 typeof(Sounds), typeof(RoomLight), typeof(BoostTank), typeof(RoadKeeper));
             Child(root, "Card", typeof(MeshFilter), typeof(MeshRenderer), typeof(Sign), typeof(Card));
             Child(root, "Car Sign", typeof(MeshFilter), typeof(MeshRenderer), typeof(Sign), typeof(CarSign));
+            AddPadSign(root);
             Child(root, "Road Glow", typeof(MeshFilter), typeof(MeshRenderer), typeof(RoadGlow));
             Child(root, "Skid Marks", typeof(MeshFilter), typeof(MeshRenderer), typeof(SkidMarks));
             Child(root, "Gates", typeof(GateArches));
@@ -116,11 +117,57 @@ namespace RoomRacer
             UpdateLetters();
             UpdateRoad();
             GamePrefab();
+            AddNewParts();
 #if ROOMRACER_NETCODE
             OnlineMaker.AddToGame(GamePath);
 #endif
+#if ROOMRACER_PLATFORM
+            AddStorePass();
+#endif
+#if ROOMRACER_META_XR
+            QuestProject.UsePictures();
+            QuestProject.SendNoReports();
+#endif
             AssetDatabase.SaveAssets();
         }
+
+        // A game from before the sign about controllers.
+        static void AddNewParts()
+        {
+            string path = $"{TrackAssets.Root}/{GamePath}";
+            GameObject game = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (game.GetComponentInChildren<PadSign>(true) != null) return;
+                FillIfThere(AddPadSign(game), "look", Look());
+                PrefabUtility.SaveAsPrefabAsset(game, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(game);
+            }
+        }
+
+        static PadSign AddPadSign(GameObject game) => Child(game, "Controller Sign", typeof(MeshFilter), typeof(MeshRenderer), typeof(Sign), typeof(PadSign)).GetComponent<PadSign>();
+
+#if ROOMRACER_PLATFORM
+        // Meta wants every game in its store to ask whether the player owns it.
+        static void AddStorePass()
+        {
+            string path = $"{TrackAssets.Root}/{GamePath}";
+            GameObject game = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (game.GetComponentInChildren<StorePass>(true) != null) return;
+                game.AddComponent<MetaStorePass>();
+                PrefabUtility.SaveAsPrefabAsset(game, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(game);
+            }
+        }
+#endif
 
         // In the beginning a ball could stand on the side of a chair. Whoever chose another number keeps it.
         static void UpdateRoad()

@@ -44,6 +44,9 @@ namespace RoomRacer
         public int columns = 1;
         public int selected;
         public string footer;
+
+        /// <summary>Whoever steps on the gas doesn't want to read any more. That chooses the first item.</summary>
+        public bool goesWithGas;
     }
 
     /// <summary>
@@ -75,6 +78,7 @@ namespace RoomRacer
         // While the player draws, the card is out of the way on the left (degrees), and smaller.
         const float Aside = 27f;
         const float AsideSize = 0.85f;
+        const float AboveCard = 0.02f;
 
         [SerializeField] GameLook look;
 
@@ -115,6 +119,9 @@ namespace RoomRacer
 
         public void Show(CardPage newPage) => page = newPage;
         public void Hide() => page = null;
+
+        /// <summary>The middle of a sign that is this tall and stands right above the card, or null while there is no card.</summary>
+        public Vector3? PlaceAbove(float tall) => page == null || !isPlaced ? (Vector3?)null : transform.TransformPoint(new Vector3(0f, (height + tall) * 0.5f + AboveCard, 0f));
 
         /// <summary>The item that this ray points at, or -1.</summary>
         public int ItemAt(Ray ray)

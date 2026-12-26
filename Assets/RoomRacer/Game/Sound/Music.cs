@@ -53,7 +53,7 @@ namespace RoomRacer
         void Update()
         {
             float time = Time.unscaledDeltaTime;
-            float wanted = Time.timeScale == 0f ? 0.35f : radio.Current != null ? WhileTalking : 1f;
+            float wanted = !Attention.IsHere ? 0f : Time.timeScale == 0f ? 0.35f : radio.Current != null ? WhileTalking : 1f;
             room = Mathf.MoveTowards(room, wanted, time * 2f);
             for (int i = 0; i < 2; i++)
             {

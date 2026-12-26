@@ -27,10 +27,13 @@ namespace RoomRacer
             public GameObject parts;
             public IDistanceInteractor far;
             public ControllerRef controller;
+            public HandRef hand;
             public ControllerSelector[] buttons;
 
             public bool IsPointing => parts.activeInHierarchy && far.State == InteractorState.Hover;
         }
+
+        static OVRPlugin.HandState state;
 
         readonly List<Grabber> grabbers = new List<Grabber>();
         readonly List<GameObject> handles = new List<GameObject>();
@@ -48,11 +51,12 @@ namespace RoomRacer
             ? "Point a Quest controller at the car. Hold the grip button to take it."
             : "Point your hand at the car and pinch. Keep pinching to hold it.";
 
+        // About the controller that also works the menus. That is the right one, or the left one when it is alone.
         public override bool NeedsConfirmButton => MayUseTrigger && grabbers.Exists(grabber =>
-            grabber.controller != null && grabber.controller.Handedness == Handedness.Right && (grabber.IsPointing || grabber == heldBy && hand.IsInHand));
+            grabber.controller != null && grabber.controller.Handedness == (QuestPads.IsLeftAlone ? Handedness.Left : Handedness.Right) && (grabber.IsPointing || grabber == heldBy && hand.IsInHand));
 
-        // While the road can be changed, the trigger is for that.
-        bool MayUseTrigger => builder == null || builder.IsLocked;
+        // While the road can be changed, the trigger is for that. And while the player drives, it means go.
+        bool MayUseTrigger => (builder == null || builder.IsLocked) && !hand.OnlyGrip;
 
         void Start()
         {
@@ -95,6 +99,7 @@ namespace RoomRacer
                 parts = parts,
                 far = far,
                 controller = part.GetComponent<ControllerRef>(),
+                hand = part.GetComponent<HandRef>(),
                 buttons = parts.GetComponentsInChildren<ControllerSelector>(true),
             });
         }
@@ -118,19 +123,24 @@ namespace RoomRacer
 
             // The game took the car out of the hand, so the hand has to open too.
             bool mustOpen = isGrabbed && !hand.IsInHand;
-            bool wanted = hand.CanTake || hand.IsInHand;
+            bool wanted = (hand.CanTake || hand.IsInHand) && Attention.IsHere;
             foreach (GameObject handle in handles) SetActive(handle, wanted && !mustOpen);
 
             ControllerButtonUsage buttons = ControllerButtonUsage.GripButton | (MayUseTrigger ? ControllerButtonUsage.TriggerButton : 0);
             hand.PointedFrom = null;
             foreach (Grabber grabber in grabbers)
             {
-                bool isFull = grabber.controller == null && Time.unscaledTime < handsFullUntil && !hand.IsInHand;
-                SetActive(grabber.parts, wanted && !isFull);
+                bool isBusy = grabber.controller == null && !hand.IsInHand && (Time.unscaledTime < handsFullUntil || WantsMeta(grabber.hand));
+                SetActive(grabber.parts, wanted && !isBusy);
                 foreach (ControllerSelector selector in grabber.buttons) selector.ControllerButtonUsage = buttons;
                 if (!hand.IsInHand && grabber.IsPointing) hand.PointedFrom = grabber.far.Origin.position;
             }
         }
+
+        // Whoever looks into the palm and pinches wants Meta's menu, and not the car.
+        static bool WantsMeta(IHand bare) =>
+            OVRPlugin.GetHandState(OVRPlugin.Step.Render, bare.Handedness == Handedness.Left ? OVRPlugin.Hand.HandLeft : OVRPlugin.Hand.HandRight, ref state)
+            && (state.Status & OVRPlugin.HandStatus.SystemGestureInProgress) != 0;
 
         static void SetActive(GameObject part, bool on)
         {

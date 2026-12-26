@@ -1,8 +1,10 @@
 # Room Racer
 
-Draw a race track over a real floor, boxes and ramps, and drive a toy car on it with an Xbox controller. With a story in five chapters, free driving, music, sounds and effects. Works on Quest, or with mouse and keyboard in the Unity Editor.
+Draw a race track over a real floor, boxes and ramps, and drive a toy car on it with a gamepad, a joystick or the Quest controllers. With a story in five chapters, free driving, races against up to three friends, music, sounds and effects. Works on Quest, or with mouse and keyboard in the Unity Editor.
 
-Needs Unity 6 (6000.0 or newer) and URP. The Quest part also needs the Meta XR All-in-One SDK, version 210 or newer.
+Needs Unity 6 (6000.0 or newer) and URP. The Quest part also needs the Meta XR All-in-One SDK, version 210 or newer. Playing together needs the packages Netcode for GameObjects (2.7 or newer) and, for friends in other places, Multiplayer Services (2.0 or newer).
+
+After you import a newer version of this kit, click **Room Racer > Bring Up To Date**.
 
 ## Try it without a headset
 
@@ -14,45 +16,52 @@ Needs Unity 6 (6000.0 or newer) and URP. The Quest part also needs the Meta XR A
 | --- | --- | --- |
 | Left click | Trigger | Add a point |
 | Click near the first ball | Trigger near the first ball | Close the loop |
-| Drag a ball | Hold the trigger on a ball | Move that point |
+| Hold the button and pull | Hold the trigger and pull | Pull the road along. Back at the first ball it closes by itself |
+| Drag a ball | Hold the trigger on a ball | Move that point. Pulled far, the last ball of an open road makes more road |
 | Z or Backspace | B | Undo |
 | C | Hold B for 1 second | Clear everything |
 | Right mouse + W A S D Q E | | Look and move |
 
-Red road means a car can't drive there: too steep, too tight a bend, too low to pass under, or something is in the way.
+Red road means a car can't drive there: too steep, too tight a bend, too low to pass under, or something is in the way. As soon as the loop is closed, the road mends itself: it moves a little to the side, just as far as the car needs. Where there is no way around, it stays red, and you can still drive on it.
 
 Where the road meets another part of itself at the same height, the two merge into one joint. Point at the road, and the new point goes to the middle of it.
 
 The road climbs over anything up to 20 cm high by itself. For something taller, put points on top of it or go around.
 
-## Add your car
+In the game you don't have to draw at all: **New road > Make one for me** looks for the free floor around you and lays a closed loop on it. **Another one** gives a different road, and **Change it myself** lets you move its balls. With a gamepad or a joystick in the hands, a push on the gas is enough to start on a finished road.
 
-1. Click your car model in the Project window. Its wheels have to be separate parts, with "wheel" or "tire" in their names.
+## The car
+
+The kit brings its own car, BAWANDAR 01, 42 cm long. A new test room or Quest scene has it from the start. In a scene without a car, click **Room Racer > Add The Car**. It appears at the start line as soon as there is a track.
+
+To drive another model:
+
+1. Click the model in the Project window. Its wheels have to be separate parts, with "wheel" or "tire" in their names.
 2. Open the test room or the Quest scene.
 3. Click **Room Racer > Add Car From Selected Model**.
 
-This makes a toy of 42 cm from the model, with new materials, and puts it in the scene. Your model file is not changed. The car appears at the start as soon as there is a track.
+This makes a toy of 42 cm from the model, with new materials. The model file is not changed, and both scenes get the new car. These names do something: "brakelight" with a glowing material lights up when you brake, "turbine" spins, the parts "number_1" to "number_4" are the start numbers of the four players, and materials with "paint" in their name get the colour of the player.
 
-In the other scene, click the same menu item again without selecting a model. It adds the same car.
-
-| Xbox controller | Keyboard, test room | Left Quest controller | What it does |
+| Xbox controller | Quest controllers | Keyboard, test room | What it does |
 | --- | --- | --- | --- |
-| Right trigger | Up arrow | Trigger | Go. Press halfway for half speed |
-| Left trigger | Down arrow | Grip | Brake, then drive backwards |
-| Left stick | Left and right arrows | Stick | Steer |
-| A | Space | Y | Boost |
-| B or RB | Right Shift | | Handbrake |
-| Y | R | X | Back on the track |
+| Right trigger | Trigger | Up arrow | Go. Press halfway for half speed |
+| Left trigger | Grip | Down arrow | Brake, then drive backwards |
+| Left stick | Stick | Left and right arrows | Steer |
+| A | A or Y | Space | Boost |
+| B or RB | B | Right Shift | Handbrake |
+| Y | X | R | Back on the track |
+
+One Quest controller is enough, the left or the right one. With both, either hand drives, or both together. While you can still change the road, the right one draws, and only the left one drives. The left one draws too, while the right one is away. With the right one alone, the road in **Free drive** stays as it is, and pressing the stick puts the car back on the track.
 
 In the test room, **F** makes the camera follow the car, and **T** lets the car drive itself.
 
 ## Add the game
 
-1. Open the test room or the Quest scene, with your car in it.
+1. Open the test room or the Quest scene.
 2. Click **Room Racer > Add The Game**. Do the same in the other scene.
 3. Press **Play**, or build it for your Quest.
 
-A new Quest scene or test room gets the game by itself when your car is already there.
+A new Quest scene or test room gets the game by itself.
 
 **The story.** Mira tests cars. Her new engine made her as small as a toy, and now she is in your room. You draw the roads and drive her home.
 
@@ -73,11 +82,85 @@ Each chapter gives up to three stars: one for the finish, one for never needing 
 | Stick or D-pad | Right stick | Arrows | Up and down |
 | Menu | Left menu button | Tab | Pause |
 
+With the right Quest controller alone, hold B while the car stands still to pause. The left one alone chooses with X or the trigger, and goes back with Y.
+
+The game also pauses by itself: while Meta's menu is open, while the headset is off the head, and when the gamepad goes away. Only a race with others goes on, and there your car rolls out.
+
 Sparks and gates fill the boost. The bar above the car shows how much there is.
 
 **Driving help** steers along a little and slows down for bends. Switch it off in the main menu or the pause menu. When the car leaves the road in a race, it goes back by itself after two seconds.
 
 The game remembers your stars and best laps, and the road you drew in each scanned room.
+
+## Controllers
+
+The game finds out by itself what the player drives with: Xbox, PlayStation and Nintendo gamepads, any other gamepad, a joystick or a wheel that works as one, and the Quest controllers. A sign tells which one it found, and what its buttons do. All hints in the game use the names of those buttons.
+
+Several can be switched on at the same time. To change to another one, the player just uses it, also in the middle of a race. A gamepad or a joystick that nobody knows gets a usual layout. When the one in use goes off during a race, the game waits, and goes on with that one or with any other.
+
+**Settings > Controllers** in the game lists everything it found. **Try it out** shows every button and stick live. **Change the buttons** gives each job of a gamepad or a joystick another button: the headset remembers that for this kind.
+
+In a room with friends, every player has a controller of their own kind, with their own buttons. The others only see what kind it is.
+
+## Play together
+
+Up to four people race at the same time, each on the road in their own room. Everybody sees the others' cars on their own road, and everybody drives the same number of metres.
+
+1. Choose **Play together** in the main menu. The first time, the game says what it sends and asks whether that is fine.
+2. **Quick race** goes into an open room, or opens one. **Make a room** lets you choose the distance, sparks, night and who can come. **Enter a code** takes you to a friend's room.
+3. Choose **I'm ready**. When everybody is ready, the race starts.
+
+The road gets wider when more cars come: 75 cm for two, 90 cm for three and 1.1 m for four, as far as there is room. The start line goes to a level, straight and wide part of it.
+
+A room can live in four places. The first digit of its code says which one.
+
+| Code | The server is | It needs |
+| --- | --- | --- |
+| 9 | One of the headsets, reached through Unity Relay | A project that is linked to Unity Cloud, in **Edit > Project Settings > Services** |
+| 0 | One of the headsets, on the same Wi-Fi | Nothing |
+| 0 | A computer on the same Wi-Fi | The program from **Room Racer > Server > Make For Windows, With A Window** |
+| 1 to 8 | Your own servers on the internet | See below |
+
+The server decides when a race starts, who got a spark first and who finished in which place. It also checks that no car is faster than it can be. When the server goes away, the players bring the room along, and the next one goes on with it. A player who loses the connection comes back into the same race within 90 seconds.
+
+All headsets in a race need the same version of the game.
+
+### Your own servers
+
+1. In Unity Hub, add **Linux Dedicated Server Build Support** to your Unity version.
+2. Click **Room Racer > Server > Make For Linux**, and copy the folder to each computer.
+3. Open the UDP ports 7776 and 7777.
+4. Start each one, with another digit from 1 to 8:
+
+       RACER_SECRET=something-long ./RoomRacerServer -digit 1 -name Mumbai -next 2,3
+
+5. Write them into **Settings/OnlineSettings > Servers**, one in a line:
+
+       1 | Mumbai | in.example.com | 7777 | secure
+       2 | Frankfurt | de.example.com | 7777 | secure
+
+| Behind the program's name | What it does |
+| --- | --- |
+| -digit 1 | The codes of its rooms start with 1. Without a digit it is a server for the Wi-Fi at home |
+| -name Mumbai | What the players see |
+| -gameport 7777 | The game's port. The port before it answers questions |
+| -rooms 50 | So many rooms at most |
+| -next 2,3 | When it closes, its rooms move to these |
+| -certificate cert.pem -key key.pem | Encrypts the connection. Then write **secure** behind the server in the list |
+| -health file.txt | Writes this file every five seconds, so something else can see that it is alive |
+| -robot | It is no server, but a player that drives by itself. For tests |
+
+Every word can also be a variable of the computer, with RACER_ in front. Keep `RACER_SECRET` there, the same on all servers. With it they trust the rooms that come from each other. It is never in the game.
+
+With **Newer Servers** in the same settings, the game reads a newer list from a web page. Then a new city needs no new version of the game.
+
+## Before you publish it
+
+- **Icon and logo.** They are in `Pictures`. **Bring Up To Date** puts them into a project that has none.
+- **Your app's number.** Write it into **Meta > Platform > Edit Settings**. From then on the game asks the store at the start whether the player owns it. While you try things out, it only writes down the answer.
+- **Make the file.** **Room Racer > Make The Store Version** first lists what is still missing, like your own signing key. Then it builds the file for the upload. This version turns away everybody who doesn't own the game, and has a new number each time. It asks the store to offer it to Quest 3 and 3S only.
+- **Privacy.** **Settings > Privacy** in the game says what leaves the headset, and lets players delete their number on Unity's servers. The kit switches Unity's own reports off, so that this stays true. Meta also wants a web page with your privacy policy.
+- **The car.** BAWANDAR 01 was drawn for this game, so it may go into the store. For any other model, check first that you may publish it.
 
 ## Put it on your Quest
 
@@ -86,7 +169,7 @@ The game remembers your stars and best laps, and the road you drew in each scann
 3. On the headset, scan the room with Space Setup, with your boxes and ramps already in place. You can skip this: see below.
 4. Connect the headset with a USB cable and click **File > Build And Run**.
 5. In the headset, allow the app to use your room data.
-6. Pair the Xbox controller in the headset: **Settings > Devices > Gamepad > Bluetooth settings**. In that same menu, keep **Use the gaze cursor** off.
+6. To drive with a gamepad, pair it in the headset: **Settings > Devices > Gamepad > Bluetooth settings**. In that same menu, keep **Use the gaze cursor** off. The Quest controllers work without that.
 
 On Quest 3 and 3S everything in the scan is solid, so a track can go over a box or under a table. Older headsets don't scan a mesh, so there the furniture you marked in Space Setup is solid as plain blocks.
 
@@ -104,6 +187,9 @@ Everything else needs the scan: only then does the road climb over boxes by itse
 | Track | The track builder. Knows nothing about Quest or the mouse |
 | Car | The car, its physics and the Xbox controller |
 | Game | The story, races, menus, effects and sounds |
+| Online | Playing together. Rules has no Unity in it, Net is the network, Relay is Unity's cloud, Game is what the player sees, Server is the program for a computer |
+| Store | Asks Meta's store whether the player owns the game. Only compiled with Meta's platform SDK |
+| Pictures | The icon, and the logo for the start |
 | Quest | Controller input, the scanned room and the live view. Only compiled when Meta's SDK is in the project |
 | TestRoom | Mouse input and the practice room |
 | Editor | The Room Racer menu |
@@ -118,6 +204,8 @@ Inside Track, each script has one job:
     TrackLayout   the points
     TrackPath     turns the points into a road
     TrackView     draws the road and makes it solid
+    RoadMaker     lays a road by itself
+    RoadMender    moves a drawn road past the things that are in its way
 
 Inside Car:
 
@@ -146,6 +234,7 @@ Inside Game:
 - **Settings/SoundBook**: which file plays for which sound, and how loud. Drop in your own.
 - **Settings/TrackSettings**: width, ramp rounding, limits for red road. You can change it while playing.
 - **Settings/CarSettings**: speed, boost, brakes, steering, grip, suspension. You can change it while playing.
+- **Settings/OnlineSettings**: your servers. The servers and the headsets take the speed of the cars from the car settings, so build both again after you change those.
 - **Materials/Track**: colours, edge width, arrow size, spacing and speed.
 - **Materials/Car**: the paint, glass and lights of the car.
 
@@ -164,4 +253,4 @@ To save a track, store `builder.Layout.Points` and `builder.Layout.IsClosed`. To
 - The sounds, the music and the pictures were made for this kit.
 - Mira's voice is computer speech: Kokoro-82M, voice "af_heart", Apache 2.0 licence. To use your own voice, put your recordings into the lines of **Settings/Story**.
 - The letters are Rajdhani by Indian Type Foundry, SIL Open Font License. See `Fonts/OFL.txt`.
-- The car model is yours. Check that you may use it before you publish the game.
+- The car BAWANDAR 01 was drawn for this game. It copies no real car.

@@ -19,13 +19,23 @@ namespace RoomRacer.Online
         /// <summary>There and back (seconds).</summary>
         public double ping;
         internal DateTime heardAt;
+        internal DateTime provenAt;
         internal DateTime addressHeardAt;
 
         /// <summary>Seconds since its last answer.</summary>
         public double Age => (DateTime.UtcNow - heardAt).TotalSeconds;
 
+        /// <summary>
+        /// It surely said something within this time (seconds). A list in the cloud only proves that when something in it has changed
+        /// since the last look. On the first look nobody knows how old it is.
+        /// </summary>
+        public double AgeOfProof => (DateTime.UtcNow - provenAt).TotalSeconds;
+
         /// <summary>It answered just now, so it is there. The list in the cloud is not read as often as a server at home is asked.</summary>
         public bool IsFresh => Age < (relay == null ? Finder.Fresh : Finder.FreshInCloud);
+
+        /// <summary>Where players go in. A server on the internet can be behind another port than the one it knows itself.</summary>
+        public int GamePort => entry != null ? entry.port : card.gamePort;
 
         public bool IsOnWifi => entry == null && relay == null;
         public bool FitsThisVersion => card.version == ServerCard.Version;
@@ -42,13 +52,14 @@ namespace RoomRacer.Online
         const int AskQuietlyEvery = 3000;
         const double ForgetAfter = 4.5;
         const double ForgetQuietlyAfter = 10.0;
+        const double ForgetInCloudAfter = 15.0;
 
         // A device can have several addresses. It keeps the one that answered first, as long as that goes on answering.
         const double KeepAddressFor = 3.5;
 
         /// <summary>A server that is asked every second and is fine has answered within this time (seconds).</summary>
         public const double Fresh = 2.3;
-        public const double FreshInCloud = 7.0;
+        public const double FreshInCloud = 10.0;
 
         // For the search one by one: how many devices at most, how long the question is, and how long nobody has to have heard a
         // call before (seconds).
@@ -145,10 +156,16 @@ namespace RoomRacer.Online
             }
         }
 
-        /// <summary>Somebody else found this one, in the list in the cloud.</summary>
-        public void Hear(ServerCard card, string relay, double ping)
+        /// <summary>
+        /// Somebody else found this one, in the list in the cloud. The list goes on showing a headset for a while after it is gone,
+        /// so it counts how long ago the headset itself said something, and how long ago that is sure (seconds).
+        /// </summary>
+        public void Hear(ServerCard card, string relay, double ping, double age = 0.0, double ageOfProof = 0.0)
         {
-            lock (door) found[card.id] = new FoundServer { card = card, address = "", relay = relay, ping = ping, heardAt = DateTime.UtcNow };
+            const double LongAgo = 3600.0;
+            DateTime now = DateTime.UtcNow;
+            var server = new FoundServer { card = card, address = "", relay = relay, ping = ping, heardAt = now.AddSeconds(-age), provenAt = now.AddSeconds(-Math.Min(ageOfProof, LongAgo)) };
+            lock (door) found[card.id] = server;
         }
 
         /// <summary>This one is gone, so nobody should go there any more.</summary>
@@ -172,7 +189,7 @@ namespace RoomRacer.Online
             lock (door)
             {
                 foreach (FoundServer server in found.Values)
-                    if (server.Age < (IsQuiet || server.relay != null ? ForgetQuietlyAfter : ForgetAfter)) list.Add(server);
+                    if (server.Age < (server.relay != null ? ForgetInCloudAfter : IsQuiet ? ForgetQuietlyAfter : ForgetAfter)) list.Add(server);
             }
             list.Sort((a, b) => a.ping.CompareTo(b.ping));
             return list;
@@ -182,11 +199,12 @@ namespace RoomRacer.Online
         /// The server that has this room. Two can have it for a moment, when a player lost the way to a server that was fine. Then
         /// the one with more players is right.
         /// </summary>
-        public FoundServer FindRoom(int wantedCode, ulong wantedRoom, out RoomCard card, bool onlyFresh = false)
+        /// <param name="isWorthATry">Leaves out servers that nobody should go to. Null takes all.</param>
+        public FoundServer FindRoom(int wantedCode, ulong wantedRoom, out RoomCard card, bool onlyFresh = false, Predicate<FoundServer> isWorthATry = null)
         {
             card = default;
             FoundServer best = null;
-            foreach (FoundServer server in Found())
+            foreach (FoundServer server in Found().FindAll(isWorthATry ?? (one => true)))
                 foreach (RoomCard one in server.card.rooms)
                 {
                     if (!(wantedCode != 0 && one.code == wantedCode || wantedRoom != 0 && one.id == wantedRoom) || onlyFresh && !server.IsFresh) continue;
@@ -337,7 +355,8 @@ namespace RoomRacer.Online
                         if (known.Age < 0.4 && !card.rooms.Exists(one => one.id == old.id)) card.rooms.Add(old);
                     ping = Math.Min(ping, known.ping * 0.9 + ping * 0.1);
                 }
-                found[card.id] = new FoundServer { card = card, address = from, addressHeardAt = fromAt, entry = asked.entry, ping = ping, heardAt = DateTime.UtcNow };
+                DateTime now = DateTime.UtcNow;
+                found[card.id] = new FoundServer { card = card, address = from, addressHeardAt = fromAt, entry = asked.entry, ping = ping, heardAt = now, provenAt = now };
             }
         }
 

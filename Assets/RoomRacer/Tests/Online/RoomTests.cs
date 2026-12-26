@@ -394,6 +394,28 @@ namespace RoomRacer.Tests
         }
 
         [Test]
+        public void NobodyWaitsForAPlayerWhoSaidGoodbye()
+        {
+            // The race was on the headset of the first player, who leaves. The second one's headset goes on with it.
+            Player a = Enter(1), b = Enter(2);
+            StartRace(a, b);
+            Race(new[] { a, b }, new[] { 1.8f, 1.5f }, 4.0);
+            room = Room.Restore(room.Save(now), 1.0, out now);
+            Assert.AreEqual(Refusal.None, room.Join(b.key.ProofFor(77), b.seat.sheet.name, PadKind.Xbox, 12, now, out b.seat));
+            Assert.AreEqual(2, room.Sheet.seats.Count);
+
+            // Somebody who is here keeps the seat.
+            room.Free(b.seat.Number, now);
+            Assert.AreEqual(2, room.Sheet.seats.Count);
+            room.Free(a.seat.Number, now);
+            Assert.AreEqual(1, room.Sheet.seats.Count);
+            Assert.AreEqual(b.seat.Number, room.Sheet.leader);
+            Race(new[] { b }, new[] { 1.5f });
+            Assert.AreEqual(1, b.seat.sheet.place);
+            Assert.AreEqual(RoomPhase.Results, room.Sheet.phase);
+        }
+
+        [Test]
         public void NonsenseIsNotARoom()
         {
             Assert.IsNull(Room.Restore(null, 0.0, out _));

@@ -60,5 +60,20 @@ namespace RoomRacer.Tests
 
             Assert.AreEqual(4, changes);
         }
+
+        [Test]
+        public void ItClosesWithoutTheBallThatLiesOnTheFirstOne()
+        {
+            var layout = new TrackLayout();
+            layout.Set(new[] { Vector3.zero, Vector3.right, Vector3.forward, Vector3.right * 0.05f }, false);
+            Assert.IsTrue(layout.CloseWithout(3));
+            Assert.IsTrue(layout.IsClosed);
+            Assert.AreEqual(3, layout.Points.Count);
+
+            // Three balls are the fewest for a loop.
+            layout.Set(new[] { Vector3.zero, Vector3.right, Vector3.right * 0.05f }, false);
+            Assert.IsFalse(layout.CloseWithout(2));
+            Assert.AreEqual(3, layout.Points.Count);
+        }
     }
 }

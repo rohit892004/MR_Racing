@@ -14,6 +14,7 @@ namespace RoomRacer
         public override bool UndoPressed => DesktopControls.UndoPressed;
         public override bool ClearPressed => DesktopControls.ClearPressed;
         public override bool ShowsRay => false;
+        public override string Pointer => "the mouse";
 
         void Awake() => eye = GetComponent<Camera>();
 

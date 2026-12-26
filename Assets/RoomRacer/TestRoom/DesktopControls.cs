@@ -11,6 +11,8 @@ namespace RoomRacer
 #if ENABLE_INPUT_SYSTEM && ROOMRACER_INPUT_SYSTEM
         static bool Ready => Mouse.current != null && Keyboard.current != null;
 
+        public static bool HasKeyboard => Ready;
+
         public static Vector2 PointerPosition => Ready ? Mouse.current.position.ReadValue() : Vector2.zero;
         public static Vector2 LookDelta => Ready ? Mouse.current.delta.ReadValue() : Vector2.zero;
         public static bool PlacePressed => Ready && Mouse.current.leftButton.wasPressedThisFrame;
@@ -42,6 +44,8 @@ namespace RoomRacer
 #else
         // The old system reports mouse movement in its own units; this brings it close to pixels.
         const float PixelsPerUnit = 20f;
+
+        public static bool HasKeyboard => true;
 
         public static Vector2 PointerPosition => Input.mousePosition;
         public static Vector2 LookDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * PixelsPerUnit;

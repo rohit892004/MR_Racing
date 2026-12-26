@@ -17,9 +17,11 @@ namespace RoomRacer
         static readonly int[] HappyScale = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 };
 
         readonly HeldRemarks heldRemarks;
+        readonly PadSign padSign;
         CarCopy visitor;
         int pointedAt = -1;
         bool wasHeld;
+        bool isInAHurry;
         int timesPutDown;
 
         public Stage(Component game, GameLook look, TrackBuilder builder, CarOnTrack racer)
@@ -35,12 +37,14 @@ namespace RoomRacer
             Keeper = game.GetComponentInChildren<RoadKeeper>();
             Card = game.GetComponentInChildren<Card>();
             CarSign = game.GetComponentInChildren<CarSign>();
+            padSign = game.GetComponentInChildren<PadSign>();
             RoadGlow = game.GetComponentInChildren<RoadGlow>();
             Arches = game.GetComponentInChildren<GateArches>();
             Sparks = game.GetComponentInChildren<SparkField>();
             Echo = game.GetComponentInChildren<Echo>();
             Portal = game.GetComponentInChildren<Portal>();
             Effects = game.GetComponentInChildren<CarEffects>();
+            Modes = game.GetComponentsInChildren<GameMode>();
 
             Help = racer.GetComponent<DrivingHelp>();
             if (Help == null) Help = racer.gameObject.AddComponent<DrivingHelp>();
@@ -95,6 +99,9 @@ namespace RoomRacer
         public CarInHand Hand { get; }
         public HoldInput HoldInput { get; }
 
+        /// <summary>The ways to play that were added to the story and free driving.</summary>
+        public GameMode[] Modes { get; }
+
         /// <summary>What was chosen last, or -1 when the player went back.</summary>
         public int Picked { get; set; }
 
@@ -107,7 +114,16 @@ namespace RoomRacer
         public void Update()
         {
             CarSign.ShowsWords = Hand.IsBusy || Hand.Invites;
+
+            // The pause menu says it too when there is nothing to drive with.
+            if (padSign != null) padSign.IsNeeded = Seat.Driver == RoomRacer.Driver.Player && Time.timeScale > 0f;
             if (Hand.IsInHand) heldRemarks.Watch(Racer.Car.transform, Camera.main.transform.position, Time.deltaTime);
+        }
+
+        /// <summary>Shows the buttons of the player's controller again, with one more line below them.</summary>
+        public void ShowButtons(string more)
+        {
+            if (padSign != null) padSign.Announce(more);
         }
 
         /// <summary>Puts everything away that belongs to a race.</summary>
@@ -128,7 +144,7 @@ namespace RoomRacer
             Racer.Barrier = null;
             Racer.OffRoadLimit = float.PositiveInfinity;
             Racer.Home = Vector2.zero;
-            Hand.CanTake = Hand.Invites = false;
+            Hand.CanTake = Hand.Invites = Hand.OnlyGrip = false;
             Seat.Driver = RoomRacer.Driver.Nobody;
         }
 
@@ -157,6 +173,14 @@ namespace RoomRacer
         /// <summary>Moves through the items of a card that is shown. True when the player chooses the selected one.</summary>
         public bool MoveThrough(CardPage page)
         {
+            if (page.goesWithGas && Driver.SteppedOnGas)
+            {
+                page.selected = 0;
+                isInAHurry = true;
+                Sounds.Play(Sound.Press);
+                return true;
+            }
+
             // A ray goes first, but only when it moves to another item. The stick can still go on from there.
             int before = pointedAt;
             pointedAt = Buttons.Ray.HasValue ? Card.ItemAt(Buttons.Ray.Value) : -1;
@@ -235,7 +259,7 @@ namespace RoomRacer
                 yield break;
             }
             CleanUp();
-            wasHeld = false;
+            wasHeld = isInAHurry = false;
             Music.Play(Tune.Calm);
 
             // Most players want to drive, and not to build something first. So the easy way comes first.
@@ -261,7 +285,7 @@ namespace RoomRacer
         IEnumerator LetGameBuild()
         {
             Card.IsAside = true;
-            var page = new CardPage { title = "What a road!", items = new[] { "Ready", "Another one", "Change it myself" } };
+            var page = new CardPage { title = "What a road!", items = new[] { "Ready", "Another one", "Change it myself" }, goesWithGas = true };
             bool isFirst = true;
             do
             {
@@ -271,6 +295,7 @@ namespace RoomRacer
                 if (isFirst) Radio.Remark("draw4", true);
                 isFirst = false;
                 page.text = $"{Builder.Path.Length:0} metres, made for this room.";
+                page.footer = GasGoes("");
                 yield return Choose(page);
             }
             while (Picked == 1);
@@ -289,7 +314,7 @@ namespace RoomRacer
         {
             Builder.IsLocked = false;
             Card.IsAside = true;
-            var page = new CardPage { footer = "[B] Undo     Hold [B]: clear everything" };
+            var page = new CardPage();
             Card.Show(page);
             bool wasClosed = HasRoad;
             if (!wasClosed) Radio.Remark("draw1", true);
@@ -300,15 +325,22 @@ namespace RoomRacer
             {
                 int points = Builder.Layout.Points.Count;
                 string red = Builder.Path.Issues == TrackIssue.None ? null : $"Red: {Describe(Builder.Path.Issues)}.";
-                bool isDone = HasRoad;
+                bool isDone = HasRoad && !Builder.IsMending;
                 page.items = isDone ? new[] { "Ready" } : Builder.Layout.CanClose ? new[] { "Close the road" } : new string[0];
-                if (!isDone)
+                page.footer = isDone ? GasGoes("[B] Undo") : "[B] Undo     Hold [B]: clear everything";
+                if (HasRoad && !isDone)
+                {
+                    page.title = "One moment";
+                    page.text = "The road finds its way around the things in your room.";
+                }
+                else if (!isDone)
                 {
                     wasClosed = false;
                     page.title = "Draw a road";
                     page.text = Builder.Layout.IsClosed ? "That is too short for a car. [B] opens it again."
-                        : points == 0 ? "Point the right Quest controller at the floor and pull the trigger."
-                        : points < 3 ? $"Good. {3 - points} more, and the road can close."
+                        : points == 0 ? $"Point {Builder.Pointer} at the floor. Hold the trigger and pull the road along, once around and back to the start."
+                        : Builder.IsPulling ? points < 3 ? "Keep holding the trigger, and draw a loop." : "Now back to the first ball. There the road closes by itself."
+                        : points < 3 ? $"Hold the trigger to pull the road along, or pull it {(points == 1 ? "twice" : "once")} more for single balls."
                         : $"{(red == null ? "" : red + "\n")}Go on, or press [A]. Then the road closes by itself.";
                     if (points >= 3 && !saidClose)
                     {
@@ -332,7 +364,12 @@ namespace RoomRacer
                     page.title = red == null ? "What a road!" : "Almost";
                     page.text = red == null ? "Hold the trigger on a ball to move it." : $"{red} Hold the trigger on a ball to move it, or try it like this.";
                 }
-                if (Buttons.Confirm && !Builder.IsDragging)
+                if (isDone && Driver.SteppedOnGas)
+                {
+                    isInAHurry = true;
+                    break;
+                }
+                if (Buttons.Confirm && !Builder.IsDragging && !Builder.IsPulling && !Builder.IsMending)
                 {
                     if (isDone) break;
                     Builder.CloseLoop();
@@ -344,6 +381,13 @@ namespace RoomRacer
             Card.Hide();
             Card.IsAside = false;
             EndVisit();
+        }
+
+        // For whoever has a gamepad or a joystick in the hands.
+        static string GasGoes(string before)
+        {
+            bool hasPedal = InHands.Kind == InputKind.Gamepad || InHands.Kind == InputKind.Joystick;
+            return hasPedal ? $"{(before.Length > 0 ? before + "     " : "")}{InHands.Now.Label(PadUse.Gas)} Drive" : before.Length > 0 ? before : null;
         }
 
         static string Describe(TrackIssue issues)
@@ -365,6 +409,10 @@ namespace RoomRacer
                     Sounds.Play(Sound.Road);
                     RoadGlow.SendWave();
                     break;
+                case BuildAction.LoopMended:
+                    Sounds.Play(Sound.Gate);
+                    RoadGlow.SendWave();
+                    break;
                 case BuildAction.BallGrabbed: Sounds.Play(Sound.Move); break;
                 case BuildAction.Undone:
                 case BuildAction.Cleared: Sounds.Play(Sound.Undo); break;
@@ -382,6 +430,13 @@ namespace RoomRacer
         {
             if (wasHeld || HoldInput == null) yield break;
             wasHeld = true;
+
+            // Whoever stepped on the gas already wants to drive.
+            if (isInAHurry)
+            {
+                isInAHurry = false;
+                yield break;
+            }
             Seat.Driver = RoomRacer.Driver.Nobody;
             Hand.CanTake = Hand.Invites = true;
             Card.IsAside = true;
@@ -393,7 +448,7 @@ namespace RoomRacer
             {
                 page.text = Hand.IsBusy ? "Turn it around, look underneath. Let go, and it jumps to the start line." : HoldInput.HowTo;
                 page.items = Hand.IsBusy ? new string[0] : new[] { "Put it there for me" };
-                if (!Hand.IsBusy && Buttons.Confirm)
+                if (!Hand.IsBusy && (Buttons.Confirm || Driver.SteppedOnGas))
                 {
                     Sounds.Play(Sound.Press);
                     break;

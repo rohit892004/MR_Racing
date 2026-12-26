@@ -17,6 +17,9 @@ namespace RoomRacer
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int BumpMap = Shader.PropertyToID("_BumpMap");
 
+        /// <summary>The car has new colours. Paint from before is replaced, and stays the same file.</summary>
+        public static bool IsNew { get; set; }
+
         public static void Dress(List<Renderer> parts, string modelPath)
         {
             foreach (Renderer part in parts)
@@ -31,38 +34,48 @@ namespace RoomRacer
         {
             string name = old.name;
             string file = string.Concat(name.Select(letter => char.IsLetterOrDigit(letter) ? letter : '_'));
-            return TrackAssets.LoadOrMake($"Materials/Car/{file}.mat", () =>
+            Material mine = TrackAssets.LoadOrMake($"Materials/Car/{file}.mat", () => Mix(old, modelPath));
+            if (!IsNew) return mine;
+            Material mixed = Mix(old, modelPath);
+            mixed.name = mine.name;
+            EditorUtility.CopySerialized(mixed, mine);
+            EditorUtility.SetDirty(mine);
+            Object.DestroyImmediate(mixed);
+            return mine;
+        }
+
+        static Material Mix(Material old, string modelPath)
+        {
+            string name = old.name;
+            if (IsGlow(name)) return Glow(name, modelPath);
+
+            var paint = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            Texture picture = old.HasProperty(BaseMap) ? old.GetTexture(BaseMap) : old.mainTexture;
+            Color color = old.HasProperty(BaseColor) ? old.GetColor(BaseColor) : old.color;
+            Texture bumps = old.HasProperty(BumpMap) ? old.GetTexture(BumpMap) : null;
+            paint.SetTexture(BaseMap, picture);
+            paint.SetColor(BaseColor, color);
+            if (bumps != null)
             {
-                if (IsGlow(name)) return Glow(name, modelPath);
+                paint.SetTexture(BumpMap, bumps);
+                paint.EnableKeyword("_NORMALMAP");
+            }
 
-                var paint = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                Texture picture = old.HasProperty(BaseMap) ? old.GetTexture(BaseMap) : old.mainTexture;
-                Color color = old.HasProperty(BaseColor) ? old.GetColor(BaseColor) : old.color;
-                Texture bumps = old.HasProperty(BumpMap) ? old.GetTexture(BumpMap) : null;
-                paint.SetTexture(BaseMap, picture);
-                paint.SetColor(BaseColor, color);
-                if (bumps != null)
-                {
-                    paint.SetTexture(BumpMap, bumps);
-                    paint.EnableKeyword("_NORMALMAP");
-                }
+            bool solid = CarMaker.HasWord(name, "opaque");
+            if (CarMaker.HasWord(name, "glass", "window", "windows", "windshield", "acrylic"))
+            {
+                Shine(paint, 0f, 0.95f);
+                if (!solid) SeeThrough(paint, new Color(0.02f, 0.03f, 0.035f, 0.55f));
+            }
+            else if (CarMaker.HasWord(name, "chrome")) Shine(paint, 1f, 0.92f);
+            else if (CarMaker.HasWord(name, "steel", "stainlesssteel", "metal", "rim", "rims", "rotor", "alloy")) Shine(paint, 0.85f, 0.7f);
+            else if (CarMaker.HasWord(name, "paint", "body", "gloss")) Shine(paint, 0.35f, 0.85f);
+            else if (CarMaker.HasWord(name, "headlight", "taillight")) Shine(paint, 0f, 0.6f);
+            else Shine(paint, 0f, 0.2f);
 
-                bool solid = CarMaker.HasWord(name, "opaque");
-                if (CarMaker.HasWord(name, "glass", "window", "windows", "windshield", "acrylic"))
-                {
-                    Shine(paint, 0f, 0.95f);
-                    if (!solid) SeeThrough(paint, new Color(0.02f, 0.03f, 0.035f, 0.55f));
-                }
-                else if (CarMaker.HasWord(name, "chrome")) Shine(paint, 1f, 0.92f);
-                else if (CarMaker.HasWord(name, "steel", "stainlesssteel", "metal", "rim", "rims", "rotor", "alloy")) Shine(paint, 0.85f, 0.7f);
-                else if (CarMaker.HasWord(name, "paint", "body", "gloss")) Shine(paint, 0.35f, 0.85f);
-                else if (CarMaker.HasWord(name, "headlight", "taillight")) Shine(paint, 0f, 0.6f);
-                else Shine(paint, 0f, 0.2f);
-
-                // Badges and number plates are pictures with holes.
-                if (!solid && CarMaker.HasWord(name, "alpha") && !CarMaker.HasWord(name, "glass", "window", "acrylic")) CutOut(paint);
-                return paint;
-            });
+            // Badges and number plates are pictures with holes.
+            if (!solid && CarMaker.HasWord(name, "alpha") && !CarMaker.HasWord(name, "glass", "window", "acrylic")) CutOut(paint);
+            return paint;
         }
 
         static void Shine(Material paint, float metal, float smooth)

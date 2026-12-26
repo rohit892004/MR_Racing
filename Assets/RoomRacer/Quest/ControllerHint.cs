@@ -3,15 +3,15 @@ using UnityEngine;
 namespace RoomRacer
 {
     /// <summary>
-    /// Floats over the car while there is no Xbox controller, and says what to do. It goes away as soon as one is
-    /// connected, or when the player drives with a Quest controller.
+    /// Floats over the car while there is nothing to drive with, and says what to do. For a scene without the game. The game
+    /// has a better one, see Pad Sign.
     /// </summary>
     [RequireComponent(typeof(CarOnTrack))]
     [RequireComponent(typeof(CarDriver))]
     [AddComponentMenu("Room Racer/Controller Hint")]
     public sealed class ControllerHint : MonoBehaviour
     {
-        const string Words = "Turn on your Xbox controller.\nFirst time? Pair it in the headset:\nSettings > Devices > Gamepad.";
+        const string Words = "Switch on a gamepad, or take your Quest controllers.\nFirst time? Pair a gamepad in the headset:\nSettings > Devices > Gamepad.";
         const float AboveCar = 0.32f;
         const float LetterHeight = 0.022f;
 
@@ -45,7 +45,7 @@ namespace RoomRacer
         {
             if (driver.IsDriving) notNeeded = true;
             Transform car = racer.Car.transform;
-            bool shown = !notNeeded && !Pad.IsConnected && car.gameObject.activeSelf && eyes != null;
+            bool shown = !notNeeded && InHands.Now == null && car.gameObject.activeSelf && eyes != null;
             if (sign.activeSelf != shown) sign.SetActive(shown);
             if (!shown) return;
 

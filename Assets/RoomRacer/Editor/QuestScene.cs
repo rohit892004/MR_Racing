@@ -30,7 +30,7 @@ namespace RoomRacer
             AddRoom();
             AddLight();
             AddTrackBuilder();
-            if (CarMaker.Exists)
+            if (CarMaker.IsReady())
             {
                 CarMaker.AddToScene();
 #if ROOMRACER_ISDK

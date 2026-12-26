@@ -14,6 +14,9 @@ namespace RoomRacer
     static class CarMaker
     {
         const string Prefab = TrackAssets.Root + "/Prefabs/Racer.prefab";
+
+        // The car of the game, drawn for it: BAWANDAR 01.
+        const string OwnModel = TrackAssets.Root + "/Car/Model/Bawandar.fbx";
         const int IgnoreRaycastLayer = 2;
 
         // About 1:12, like many remote controlled cars. It leaves room for steering on a 45 cm road (metres).
@@ -21,11 +24,42 @@ namespace RoomRacer
 
         static readonly string[] WheelWords = { "wheel", "wheels", "tire", "tires", "tyre", "tyres", "rim", "rims", "rotor", "disc", "disk", "hubcap", "caliper", "brake" };
         static readonly string[] NotWheelWords = { "arch", "steering", "spare", "well", "light", "lights", "brakelight", "brakelights", "pedal" };
+        static readonly string[] FanWords = { "turbine", "fan" };
         static readonly string[] StandsStillWords = { "caliper", "logo" };
         static readonly string[] FrontWords = { "headlight", "headlights", "hood", "bonnet", "windshield", "front" };
         static readonly string[] BackWords = { "taillight", "taillights", "brakelight", "brakelights", "trunk", "boot", "exhaust", "rear", "back" };
 
-        public static bool Exists => AssetDatabase.LoadAssetAtPath<GameObject>(Prefab) != null;
+        /// <summary>Is there a car? If nobody chose one, this makes the one that comes with the game.</summary>
+        public static bool IsReady() => AssetDatabase.LoadAssetAtPath<GameObject>(Prefab) != null || MakeOwn();
+
+        /// <summary>Makes the car that comes with the game, also when there was another one.</summary>
+        public static bool MakeOwn()
+        {
+            KeepPaintInModel();
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(OwnModel);
+            if (model == null) return false;
+            CarPaint.IsNew = true;
+            try
+            {
+                MakeFrom(model);
+            }
+            finally
+            {
+                CarPaint.IsNew = false;
+            }
+            return true;
+        }
+
+        // Unity can also put the paint of a model into files of its own. It would go on using those, with the old colours, when
+        // the car gets new ones.
+        static void KeepPaintInModel()
+        {
+            if (!(AssetImporter.GetAtPath(OwnModel) is ModelImporter importer) || importer.materialLocation == ModelImporterMaterialLocation.InPrefab) return;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            importer.SaveAndReimport();
+            AssetDatabase.DeleteAsset(TrackAssets.Root + "/Car/Model/Materials");
+        }
 
         /// <summary>Adds the car to the open scene, with the controls that belong there.</summary>
         public static GameObject AddToScene()
@@ -90,6 +124,7 @@ namespace RoomRacer
             car.transform.SetParent(root.transform, false);
 
             CarPaint.Dress(parts, modelPath);
+            CarNumber.Show(copy, 1);
             var hubs = new CarView.WheelParts[corners.Length];
             var wheels = new Wheel[corners.Length];
             for (int i = 0; i < corners.Length; i++)
@@ -111,6 +146,7 @@ namespace RoomRacer
                 hubs[i] = new CarView.WheelParts { hub = hub, rolling = rolling };
             }
 
+            Transform[] fans = parts.Where(part => HasWord(part.name, FanWords)).Select(FanFor).ToArray();
             copy.name = "Body";
             copy.transform.SetParent(car.transform, false);
             copy.transform.localPosition = -middle * scale;
@@ -121,7 +157,7 @@ namespace RoomRacer
             AddBoxes(car, size, back, wheels);
 
             car.GetComponent<Car>().SetUp(CarSettings(), TrackAssets.Settings(), wheels, size);
-            car.GetComponent<CarView>().SetUp(hubs, parts.Where(part => HasWord(part.name, "brakelight", "brakelights")).Where(CarPaint.IsGlow).ToArray());
+            car.GetComponent<CarView>().SetUp(hubs, parts.Where(part => HasWord(part.name, "brakelight", "brakelights")).Where(CarPaint.IsGlow).ToArray(), fans);
             TrackAssets.Fill(root.GetComponent<CarDriver>(), "car", car.GetComponent<Car>());
             TrackAssets.Fill(root.GetComponent<CarOnTrack>(), "car", car.GetComponent<Car>());
             AddShadow(root, car.GetComponent<Car>());
@@ -132,6 +168,16 @@ namespace RoomRacer
             TrackAssets.MakeFolderFor(Prefab);
             PrefabUtility.SaveAsPrefabAsset(root, Prefab);
             Object.DestroyImmediate(root);
+        }
+
+        // A turbine gets its own middle to turn around, and looks along the car.
+        static Transform FanFor(Renderer part)
+        {
+            Transform fan = new GameObject("Fan").transform;
+            fan.position = part.bounds.center;
+            fan.SetParent(part.transform.parent, true);
+            part.transform.SetParent(fan, true);
+            return fan;
         }
 
         // Three boxes, higher at the front and the back, so the bumpers clear the start of a ramp.

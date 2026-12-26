@@ -102,7 +102,7 @@ namespace RoomRacer.Online
         {
             seat = number;
             paint?.Dispose();
-            paint = new PaintJob(stage.Racer.Car.gameObject, CarColors.Of(seat));
+            paint = new PaintJob(stage.Racer.Car.gameObject, seat);
         }
 
         // Says who comes and goes, over the player's own car.
@@ -238,26 +238,27 @@ namespace RoomRacer.Online
             double left = Sheet.phaseEndsAt > 0.0 ? Sheet.phaseEndsAt - client.RoomTime : 0.0;
             page.text = client.State == LinkState.ComingBack ? "The connection broke. Coming back..."
                 : left > 0.0 ? $"Everybody is ready. It starts in {Mathf.CeilToInt((float)left)}..."
-                : here < 2 ? Invitation()
+                : here < 2 ? Me().isReady && client.IsLeader ? $"You are ready. The race starts when somebody else comes and is ready, too. To race alone, choose \"{StartNow}\"." : Invitation()
                 : $"{Words.Plan(Sheet.plan)}      {ready} of {here} ready{(IsNarrow ? $"\nYour road is narrow for {here} cars. Another one may be wider." : "")}";
             page.rows = Players();
             if (drives)
             {
                 page.items = new string[0];
-                page.footer = "[menu] Back to the menu";
+                page.footer = $"{PadMenu.MenuButton} Back to the menu";
                 return;
             }
 
+            // Alone in the room, that is the only way to a race right now.
             var items = new List<string> { Me().isReady ? "Not ready after all" : "I'm ready", DriveAround, AnotherRoad };
             if (client.IsLeader)
             {
                 items.Add(ChangeRace);
-                items.Add(StartNow);
+                items.Insert(here < 2 ? 1 : items.Count, StartNow);
             }
             items.Add(LeaveRoom);
             page.items = items.ToArray();
             page.selected = selected == null ? 0 : Mathf.Max(items.IndexOf(selected), 0);
-            page.footer = $"Your car is {ColorName(seat)}.   {Words.Pad(client.Pad)}";
+            page.footer = $"Your car is {ColorName(seat)}{(seat < 0 ? "" : $", number {seat + 1}")}.   {Words.Pad(client.Pad)}";
         }
 
         string Invitation()
@@ -363,7 +364,7 @@ namespace RoomRacer.Online
             race.Watch();
             drives = true;
             stage.Card.IsAside = true;
-            stage.Card.Show(new CardPage { title = "The race is on", text = "Drive around and watch. You are in the next one.", footer = "[menu] Menu" });
+            stage.Card.Show(new CardPage { title = "The race is on", text = "Drive around and watch. You are in the next one.", footer = $"{PadMenu.MenuButton} Menu" });
             while (OthersRace)
             {
                 stage.Seat.Driver = menu == null ? Driver.Player : Driver.Nobody;

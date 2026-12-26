@@ -8,7 +8,8 @@ using UnityEngine.InputSystem.Controls;
 
 namespace RoomRacer
 {
-    public enum PadBrand { None, Xbox, PlayStation, Nintendo, Other }
+    /// <summary>Whose buttons a controller has. The left Quest controller has X and Y where the right one has A and B.</summary>
+    public enum PadBrand { None, Xbox, PlayStation, Nintendo, Other, LeftQuest }
 
     /// <summary>What a button or a stick can be for.</summary>
     public enum PadUse { Steer, Gas, Brake, Boost, Handbrake, PutBack, Choose, Back, Menu }
@@ -31,14 +32,20 @@ namespace RoomRacer
         // A stick that never comes back to the middle must not keep the other gamepads out: hands move, worn out sticks don't
         // (seconds).
         const float Stuck = 3f;
+
+        // Whoever switches a gamepad on wants to use it, also before the first button (seconds).
+        const float New = 0.5f;
         static readonly int Uses = Enum.GetValues(typeof(PadUse)).Length;
 
         static readonly float[] now = new float[Uses];
         static readonly float[] before = new float[Uses];
         static int frame = -1;
         static bool wasThere;
+        static bool wasHere = true;
         static bool isMissing;
+        static bool isMoving;
         static float usedAt = float.NegativeInfinity;
+        static float foundAt = float.NegativeInfinity;
 
         public static bool IsConnected
         {
@@ -54,6 +61,19 @@ namespace RoomRacer
 
         /// <summary>Its own name, like Xbox Wireless Controller. Stays after it is gone, to say what is missing.</summary>
         public static string Name { get; private set; } = "";
+
+        /// <summary>It is a joystick or a steering wheel, and not a gamepad.</summary>
+        public static bool IsJoystick { get; private set; }
+
+        /// <summary>It was switched on, or taken instead of another one, a moment ago.</summary>
+        public static bool IsNew
+        {
+            get
+            {
+                Refresh();
+                return Brand != PadBrand.None && Time.unscaledTime < foundAt + New;
+            }
+        }
 
         /// <summary>What its buttons are for, or null.</summary>
         public static PadMap Map { get; private set; }
@@ -73,6 +93,16 @@ namespace RoomRacer
 
         /// <summary>True while the player pushes a stick or a button, so while there are hands around it.</summary>
         public static bool IsInUse { get; private set; }
+
+        /// <summary>Like In Use, but a worn out stick that never comes back to the middle doesn't count.</summary>
+        public static bool IsMoving
+        {
+            get
+            {
+                Refresh();
+                return isMoving;
+            }
+        }
 
         /// <summary>0 to 1, and -1 to 1 for steering.</summary>
         public static float Read(PadUse use)
@@ -97,9 +127,11 @@ namespace RoomRacer
         static void Forget()
         {
             frame = -1;
-            wasThere = isMissing = IsInUse = false;
-            usedAt = float.NegativeInfinity;
+            wasHere = true;
+            wasThere = isMissing = isMoving = IsInUse = false;
+            usedAt = foundAt = float.NegativeInfinity;
             Brand = PadBrand.None;
+            IsJoystick = false;
             Map = null;
             Name = "";
             Array.Clear(now, 0, Uses);
@@ -121,7 +153,12 @@ namespace RoomRacer
             else if (wasThere) isMissing = Time.unscaledTime < usedAt + StillInUse;
             if (IsInUse) usedAt = Time.unscaledTime;
             wasThere = isThere;
-            for (int i = 0; i < Uses; i++) now[i] = Map == null || !wasThere ? 0f : Measure(Map, (PadUse)i);
+
+            // The press that closes Meta's menu is still down when the player is back. It isn't for the game.
+            bool isHere = Attention.IsHere;
+            for (int i = 0; i < Uses; i++) now[i] = Map == null || !wasThere || !isHere ? 0f : Measure(Map, (PadUse)i);
+            if (isHere && !wasHere) Array.Copy(now, before, Uses);
+            wasHere = isHere;
         }
 
 #if ENABLE_INPUT_SYSTEM && ROOMRACER_INPUT_SYSTEM
@@ -143,15 +180,19 @@ namespace RoomRacer
         static void Find()
         {
             InputDevice next = device != null && IsPad(device) ? device : null;
+            bool nextIsHeld = next != null && IsHeld(next);
             foreach (InputDevice one in InputSystem.devices)
             {
                 if (!IsPad(one) || one == next) continue;
+                bool isHeld = IsHeld(one);
 
                 // Somebody took another one in the hands.
-                bool isHeld = IsHeld(one);
-                if (next == null || isHeld && !IsHeld(next)) next = one;
+                if (next != null && (!isHeld || nextIsHeld)) continue;
+                next = one;
+                nextIsHeld = isHeld;
             }
             IsInUse = next != null && IsPushed(next);
+            isMoving = nextIsHeld;
             if (next == device && Map != null) return;
             device = next;
             if (device == null)
@@ -160,10 +201,24 @@ namespace RoomRacer
                 Map = null;
                 return;
             }
+            foundAt = Time.unscaledTime;
             Name = NiceName(device);
             Brand = BrandOf(device);
+            IsJoystick = !(device is Gamepad);
             Map = PadMap.For(KeyOf(device), device is Gamepad, Paths(device));
         }
+
+        /// <summary>All gamepads and joysticks that are switched on. The one that counts comes first.</summary>
+        public static void ListAll(List<(InputKind kind, string name)> all)
+        {
+            Refresh();
+            if (device == null) return;
+            all.Add((KindOf(device), Name));
+            foreach (InputDevice one in InputSystem.devices)
+                if (one != device && IsPad(one)) all.Add((KindOf(one), NiceName(one)));
+        }
+
+        static InputKind KindOf(InputDevice one) => one is Joystick ? InputKind.Joystick : InputKind.Gamepad;
 
         static bool IsHeld(InputDevice one)
         {
@@ -171,11 +226,10 @@ namespace RoomRacer
             int number = 1;
             foreach (InputControl control in one.allControls)
                 if (control is AxisControl axis && !control.noisy && !control.synthetic) sum += axis.ReadValue() * number++;
-            bool isKnown = movements.TryGetValue(one.deviceId, out Movement movement);
-            if (!isKnown || Mathf.Abs(sum - movement.sum) > 0.001f)
+            if (!movements.TryGetValue(one.deviceId, out Movement movement) || Mathf.Abs(sum - movement.sum) > 0.001f)
             {
                 movement.sum = sum;
-                movement.changedAt = isKnown ? Time.unscaledTime : float.NegativeInfinity;
+                movement.changedAt = Time.unscaledTime;
                 movements[one.deviceId] = movement;
             }
             return Time.unscaledTime < movement.changedAt + Stuck && IsPushed(one);
@@ -286,6 +340,10 @@ namespace RoomRacer
         }
 
         static float Measure(PadMap map, PadUse use) => 0f;
+        public static void ListAll(List<(InputKind kind, string name)> all)
+        {
+        }
+
         public static string Listen(PadUse use, bool begins = false) => null;
         public static void ListPushed(List<string> names) => names.Clear();
 #endif

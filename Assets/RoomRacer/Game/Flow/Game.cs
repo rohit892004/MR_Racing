@@ -19,7 +19,10 @@ namespace RoomRacer
 
         const float LongestWaitForFloor = 14f;
 
-        // In free driving the car can be stage.Picked up after it has stood still for this long (seconds).
+        // While the headset changes between hands and controllers, nothing is there for a blink (seconds).
+        const float LongestGap = 0.6f;
+
+        // In free driving the car can be picked up after it has stood still for this long (seconds).
         const float StandsStillFor = 1.2f;
 
         // Each lost try makes the next one this much easier.
@@ -44,6 +47,10 @@ namespace RoomRacer
         bool wasLocked;
         bool wasAside;
         bool padIsMissing;
+        bool handsAreEmpty = true;
+        float lastInHands = float.NegativeInfinity;
+        bool isTurnedAway;
+        bool isWaiting;
         CardPage pausePage;
         CardPage pageBefore;
         IEnumerator startAgain;
@@ -94,10 +101,37 @@ namespace RoomRacer
 
         void Update()
         {
+            if (!isTurnedAway && StorePass.Here != null && StorePass.Here.Answer == StoreAnswer.No)
+            {
+                isTurnedAway = true;
+                if (pausePage != null) GoOn();
+                startAgain = null;
+                steps.Run(TurnAway());
+            }
             if (pausePage != null) RunPauseMenu();
-            else if (startAgain != null && (stage.Buttons.Menu || HasLostPad())) Pause();
+            else if (startAgain != null && !Attention.IsHere) Pause();
+            else if (startAgain != null && (stage.Buttons.Menu || HasLostPad()))
+            {
+                Sounds.Play(Sound.Press);
+                Pause();
+            }
             else steps.Update();
+            WaitForPlayer();
             stage.Update();
+        }
+
+        // In the main menu, or while a road is made, there is nothing to pause. Everything just stands still until the player is
+        // back, and then it goes on. Only others don't wait.
+        void WaitForPlayer()
+        {
+            bool waits = !Attention.IsHere && pausePage == null && !System.Array.Exists(modes, mode => mode.IsWithOthers);
+            if (waits == isWaiting) return;
+            isWaiting = waits;
+
+            // The pause menu stops the time by itself.
+            if (pausePage != null) return;
+            Time.timeScale = waits ? 0f : 1f;
+            AudioListener.pause = waits;
         }
 
         // ------------------------------------------------------------------ the story
@@ -122,6 +156,17 @@ namespace RoomRacer
                 yield return PlayFrom(0);
             }
             for (;;) yield return MainMenu();
+        }
+
+        // The store says that this player doesn't own the game.
+        IEnumerator TurnAway()
+        {
+            stage.CleanUp();
+            yield return stage.Choose(new CardPage
+            {
+                title = "Get your own car", text = "This account doesn't own Room Racer yet. You find the game in the Meta Horizon Store.", items = new[] { "Close the game" },
+            });
+            Application.Quit();
         }
 
         bool HasFloor() => Physics.Raycast(Camera.main.transform.position, Vector3.down, 5f, stage.Builder.Settings.roomLayers, QueryTriggerInteraction.Ignore);
@@ -294,8 +339,7 @@ namespace RoomRacer
         IEnumerator ShowTask(int number, Chapter chapter)
         {
             int amount = chapter.goal == Goal.Sparks ? race.SparksToCatch : chapter.goal == Goal.Gates ? race.GatesToPass : race.Laps;
-            string keys = Pad.IsConnected ? PadMenu.Keys() : "Gamepad off? Use the left Quest controller: trigger = go, grip = brake, stick = steer";
-            yield return stage.Choose(new CardPage { small = NameOf(number), title = chapter.title, text = string.Format(chapter.task, amount), items = new[] { "Start" }, footer = keys });
+            yield return stage.Choose(new CardPage { small = NameOf(number), title = chapter.title, text = string.Format(chapter.task, amount), items = new[] { "Start" }, footer = PadMenu.Keys(), goesWithGas = true });
         }
 
         IEnumerator CountDown()
@@ -578,14 +622,16 @@ namespace RoomRacer
         // A car that nobody can steer any more shouldn't drive into the wall. Each time it goes away, this happens once.
         bool HasLostPad()
         {
-            bool isNew = Pad.IsMissing && !padIsMissing;
+            if (InHands.Now != null) lastInHands = Time.unscaledTime;
+            bool isEmpty = Time.unscaledTime > lastInHands + LongestGap;
+            bool isNew = Pad.IsMissing && !padIsMissing || isEmpty && !handsAreEmpty;
             padIsMissing = Pad.IsMissing;
+            handsAreEmpty = isEmpty;
             return isNew && stage.Seat.Driver == Driver.Player;
         }
 
         void Pause()
         {
-            Sounds.Play(Sound.Press);
             pausePage = new CardPage { title = "Pause", items = PauseItems() };
             pageBefore = stage.Card.Page;
             wasLocked = stage.Builder.IsLocked;
@@ -601,7 +647,7 @@ namespace RoomRacer
 
         void RunPauseMenu()
         {
-            if (Pad.IsMissing) pausePage.text = PadMenu.Missing;
+            if (PadMenu.IsMissing) pausePage.text = PadMenu.Missing;
             else if (pausePage.text != null) pausePage.text = PadMenu.Found;
             bool goOn = stage.Buttons.Menu || stage.Buttons.Back;
             if (!goOn && !stage.MoveThrough(pausePage)) return;
@@ -613,17 +659,23 @@ namespace RoomRacer
                 return;
             }
 
+            GoOn();
+            if (choice == 0) return;
+            IEnumerator next = choice == 1 ? startAgain : ToMainMenu();
+            stage.Radio.Stop();
+            stage.CleanUp();
+            steps.Run(next);
+        }
+
+        // The end of the pause.
+        void GoOn()
+        {
             pausePage = null;
             stage.Card.Show(pageBefore);
             Time.timeScale = 1f;
             AudioListener.pause = false;
             stage.Builder.IsLocked = wasLocked;
             stage.Card.IsAside = wasAside;
-            if (choice == 0) return;
-            IEnumerator next = choice == 1 ? startAgain : ToMainMenu();
-            stage.Radio.Stop();
-            stage.CleanUp();
-            steps.Run(next);
         }
 
         IEnumerator ToMainMenu()
@@ -633,7 +685,8 @@ namespace RoomRacer
 
         // ------------------------------------------------------------------ free driving
 
-        // Laps against the clock, on the road or over the whole floor. The road can be changed at any time.
+        // Laps against the clock, on the road or over the whole floor. The road can be changed at any time, except by a player who
+        // has only one Quest controller: that one drives.
         IEnumerator FreeDrive()
         {
             yield return stage.NeedRoad(false);
@@ -644,10 +697,17 @@ namespace RoomRacer
             stage.Radio.Remark("free", true);
             stage.Music.Play(Tune.Race);
             stage.Builder.IsLocked = false;
+            stage.Hand.OnlyGrip = true;
             stage.Seat.Driver = Driver.Player;
             roadChanged = true;
             for (;;)
             {
+                bool keepsRoad = InHands.Now != null && InHands.Now.HasNoHandToDraw;
+                if (keepsRoad != stage.Builder.IsLocked && !stage.Builder.IsDragging)
+                {
+                    stage.Builder.IsLocked = keepsRoad;
+                    if (keepsRoad) stage.ShowButtons("To change the road, take the left one too");
+                }
                 if (roadChanged && !stage.Builder.IsDragging)
                 {
                     roadChanged = false;

@@ -43,13 +43,14 @@ namespace RoomRacer
         public IReadOnlyList<Gate> Gates => gates;
         public float Length { get; private set; }
 
-        public void LayOut(TrackPath path)
+        /// <summary>Gate 0 stands this many metres from the start of the road.</summary>
+        public void LayOut(TrackPath path, float first = 0f)
         {
             gates.Clear();
             Length = path.Length;
             if (!path.IsClosed) return;
             int count = Mathf.Clamp(Mathf.RoundToInt(Length / Spacing), Fewest, Most);
-            for (int i = 0; i < count; i++) gates.Add(new Gate(path.Evaluate(Length * i / count)));
+            for (int i = 0; i < count; i++) gates.Add(new Gate(path.Evaluate(first + Length * i / count)));
         }
 
         /// <summary>Did something that moved from one spot to the other go through this gate, in the right direction?</summary>

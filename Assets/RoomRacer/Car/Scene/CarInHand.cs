@@ -38,6 +38,9 @@ namespace RoomRacer
         /// <summary>The game switches this off when a race starts. A car that is already in the hand stays there.</summary>
         public bool CanTake { get; set; } = true;
 
+        /// <summary>The player drives, so the trigger of a Quest controller means go. Then only its grip button takes the car.</summary>
+        public bool OnlyGrip { get; set; }
+
         /// <summary>The game asks the player to take the car now.</summary>
         public bool Invites { get; set; }
 

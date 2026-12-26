@@ -23,7 +23,7 @@ namespace RoomRacer.Online
         {
             this.course = course;
             Metres = metres;
-            Start = Mathf.Repeat(-metres, course.Length);
+            Start = Mathf.Repeat((course.Gates.Count > 0 ? course.Gates[0].place : 0f) - metres, course.Length);
             SetWay(-1f);
         }
 

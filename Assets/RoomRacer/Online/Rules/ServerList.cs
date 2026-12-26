@@ -8,7 +8,7 @@ namespace RoomRacer.Online
     /// <summary>One of the servers on the internet.</summary>
     public sealed class ServerEntry
     {
-        /// <summary>1 to 9. The codes of its rooms start with it.</summary>
+        /// <summary>1 to 8. The codes of its rooms start with it. 0 is a room on the Wi-Fi, and 9 one behind a relay.</summary>
         public int digit;
         /// <summary>The city, as the players see it.</summary>
         public string name;
@@ -57,7 +57,7 @@ namespace RoomRacer.Online
                 string[] part = line.Split('|');
                 if (line.TrimStart().StartsWith("#") || part.Length < 3) continue;
                 var entry = new ServerEntry { name = FinderPackets.PlainName(part[1]), host = part[2].Trim(), port = UsualPort };
-                if (!int.TryParse(part[0].Trim(), out entry.digit) || entry.digit < 1 || entry.digit > 9) continue;
+                if (!int.TryParse(part[0].Trim(), out entry.digit) || entry.digit < 1 || entry.digit > 8) continue;
                 if (part.Length > 3 && int.TryParse(part[3].Trim(), out int port) && port > 1 && port < 65536) entry.port = port;
                 entry.isSecure = part.Length > 4 && part[4].Trim() == "secure";
                 if (entry.host.Length == 0 || entry.host.Length > 200 || list.Exists(one => one.digit == entry.digit)) continue;

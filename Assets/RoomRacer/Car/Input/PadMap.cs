@@ -186,12 +186,13 @@ namespace RoomRacer
                 case "rightStick/x": return "[stick] right";
                 case "leftStickPress": return "[stick] left, pressed";
                 case "rightStickPress": return "[stick] right, pressed";
+                case "stick/x": return "[stick]";
                 case "select": return "View";
                 case "dpad/x": return "Cross";
             }
             if (path.StartsWith("dpad/")) return "Cross " + path.Substring(5);
             string name = path.Replace("Stick/", " stick ").Replace("stick/", "stick ").Replace("button", "Button ");
-            return name.Length > 1 ? char.ToUpperInvariant(name[0]) + name.Substring(1) : "Axis " + name.ToUpperInvariant();
+            return name.Length > 2 ? char.ToUpperInvariant(name[0]) + name.Substring(1) : "Lever " + name.ToUpperInvariant();
         }
     }
 }

@@ -31,7 +31,7 @@ namespace RoomRacer.Online
     }
 
     /// <summary>What a player steers with. The others see it in the lobby.</summary>
-    public enum PadKind : byte { None, Xbox, PlayStation, Nintendo, Other, QuestControllers, Keyboard, Robot }
+    public enum PadKind : byte { None, Xbox, PlayStation, Nintendo, Other, QuestControllers, Keyboard, Robot, Joystick }
 
     /// <summary>What the players of a room race for. The leader of the room chooses it.</summary>
     public struct RoomPlan : IEquatable<RoomPlan>

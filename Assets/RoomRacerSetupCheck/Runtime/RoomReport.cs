@@ -41,10 +41,16 @@ namespace RoomRacer
 
         void Start()
         {
-            Say("report starts");
+            Say($"report starts, first picture {Time.realtimeSinceStartup:0.0} s after the start of Unity");
             foreach (InputDevice device in InputSystem.devices) Say("input there: " + Describe(device));
             InputSystem.onDeviceChange += (device, change) => Say($"input {change}: {Describe(device)}");
             Show.Say = Say;
+            OVRManager.InputFocusLost += () => Say("Meta: buttons gone");
+            OVRManager.InputFocusAcquired += () => Say("Meta: buttons back");
+            OVRManager.VrFocusLost += () => Say("Meta: covered");
+            OVRManager.VrFocusAcquired += () => Say("Meta: in front");
+            OVRManager.HMDUnmounted += () => Say("Meta: headset off");
+            OVRManager.HMDMounted += () => Say("Meta: headset on");
             if (MRUK.Instance != null) MRUK.Instance.RegisterSceneLoadedCallback(() => StartCoroutine(Report()));
             var rig = FindAnyObjectByType<OVRCameraRig>();
             if (rig != null) aim = rig.rightControllerAnchor;
@@ -133,8 +139,15 @@ namespace RoomRacer
             Say(line.ToString());
         }
 
+        bool wasHere = true;
+
         void Update()
         {
+            if (Attention.IsHere != wasHere)
+            {
+                wasHere = Attention.IsHere;
+                Say($"player is {(wasHere ? "back" : "away")}, time {Time.timeScale}");
+            }
             frames++;
             if (Time.unscaledDeltaTime > 0.0155f) slow++;
             worst = Mathf.Max(worst, Time.unscaledDeltaTime);

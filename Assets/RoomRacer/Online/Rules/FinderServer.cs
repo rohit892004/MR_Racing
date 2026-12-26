@@ -22,7 +22,14 @@ namespace RoomRacer.Online
         readonly Dictionary<IPAddress, int> asks = new Dictionary<IPAddress, int>();
         DateTime countedSince = DateTime.UtcNow;
         volatile ServerCard card;
+        long saidAt;
         volatile bool isOver;
+
+        /// <summary>
+        /// When the game says nothing new for so long, the headset was taken off, and nobody can play with it. This thread still
+        /// runs then, but it doesn't answer (seconds).
+        /// </summary>
+        public double SleepsAfter { get; set; } = 2.5;
 
         /// <summary>Throws a Socket Exception when another program uses the port.</summary>
         public FinderServer(int port = Port, string listensOn = "0.0.0.0")
@@ -34,8 +41,17 @@ namespace RoomRacer.Online
             thread.Start();
         }
 
-        /// <summary>From now on it answers this. Make a new card each time, because the thread reads it at any moment.</summary>
-        public void Say(ServerCard newCard) => card = newCard;
+        /// <summary>
+        /// From now on it answers this. Make a new card each time, because the thread reads it at any moment. And say it again
+        /// about twice a second, also when nothing is new.
+        /// </summary>
+        public void Say(ServerCard newCard)
+        {
+            Interlocked.Exchange(ref saidAt, DateTime.UtcNow.Ticks);
+            card = newCard;
+        }
+
+        bool IsAsleep => DateTime.UtcNow.Ticks - Interlocked.Read(ref saidAt) > SleepsAfter * TimeSpan.TicksPerSecond;
 
         void Listen()
         {
@@ -47,7 +63,7 @@ namespace RoomRacer.Online
                 {
                     int length = socket.ReceiveFrom(bytes, ref sender);
                     ServerCard now = card;
-                    if (now == null || !IsPolite(((IPEndPoint)sender).Address)) continue;
+                    if (now == null || IsAsleep || !IsPolite(((IPEndPoint)sender).Address)) continue;
                     if (!FinderPackets.ReadAsk(bytes, length, out ulong question, out int code, out ulong room)) continue;
                     socket.SendTo(FinderPackets.Answer(now, question, code, room, length), sender);
                 }

@@ -20,6 +20,9 @@ namespace RoomRacer.Online
         const float LongestSearch = 6f;
         const int CodeLength = 6;
 
+        // The servers get so long to delete a number (seconds).
+        const float LongestGoodbye = 20f;
+
         [SerializeField] OnlineSettings settings;
 
         readonly List<Listed> listed = new List<Listed>();
@@ -43,6 +46,15 @@ namespace RoomRacer.Online
         public override IEnumerator Play(Stage newStage)
         {
             stage = newStage;
+            if (!PlayerFile.HasAgreed)
+            {
+                // Nothing goes out before this. One yes is enough.
+                yield return stage.Choose(new CardPage { title = "Play together", text = SettingsMenu.OnlinePrivacy, items = new[] { "That's fine", "Not now" } }, true);
+                bool agrees = stage.Picked == 0;
+                stage.Picked = 0;
+                if (!agrees) yield break;
+                PlayerFile.HasAgreed = true;
+            }
             yield return stage.NeedRoad(false);
             client = RoomClient.Make(settings, PlayerFile.Key, PlayerFile.Name, ServerList.Parse(settings.servers));
             visit = new RoomVisit(stage, client);
@@ -60,6 +72,36 @@ namespace RoomRacer.Online
             }
             Close();
             stage.Picked = 0;
+        }
+
+        // Also while it looks for rooms: a connection doesn't wait.
+        public override bool IsWithOthers => client != null;
+
+        public override bool IsKnownOutside => RelayRooms.Here != null && RelayRooms.Here.IsKnown;
+
+        public override IEnumerator Forget(Stage asking)
+        {
+            const string Title = "Delete my number";
+            yield return asking.Choose(new CardPage
+            {
+                title = Title, items = new[] { "Delete it", "Keep it" },
+                text = "Unity's servers forget the number of this headset, and your made-up name goes too. You can still play together later. Then you get new ones.",
+            }, true);
+            if (asking.Picked != 0) yield break;
+            bool isDone = false, isGone = false;
+            RelayRooms.Here.Forget(worked =>
+            {
+                isGone = worked;
+                isDone = true;
+            });
+            asking.Card.Show(new CardPage { title = Title, text = "One moment..." });
+            for (float waited = 0f; !isDone && waited < LongestGoodbye; waited += Time.unscaledDeltaTime) yield return null;
+            if (isGone) PlayerFile.StartOver();
+            Sounds.Play(isGone ? Sound.Gate : Sound.Denied);
+            yield return asking.Choose(new CardPage
+            {
+                title = Title, items = new[] { "OK" }, text = isGone ? "Done. The number is deleted." : "That didn't work, because Unity's servers can't be reached. Nothing was deleted. Try again later.",
+            }, true);
         }
 
         void OnDestroy() => Close();

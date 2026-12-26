@@ -61,7 +61,8 @@ namespace RoomRacer.Online
         }
 
         /// <summary>
-        /// Takes over a room from a server that is gone. False when a newer one is here already, or when there is no place.
+        /// Takes over a room from a server that is gone. False when the same one or a newer one is here already, or when there is no
+        /// place.
         /// </summary>
         public bool Adopt(Room room, double now, double clock)
         {
@@ -69,7 +70,9 @@ namespace RoomRacer.Online
             Room here = Find(room.Sheet.id);
             if (here != null)
             {
-                if (here.Sheet.epoch >= room.Sheet.epoch) return false;
+                // A copy counts one more than the room it was made from. A player who lost the way for a moment brings a copy of
+                // this very room, and the others are still in it.
+                if (here.Sheet.epoch + 1 >= room.Sheet.epoch) return false;
                 Close(here);
             }
             if (rooms.Count >= MostRooms) return false;

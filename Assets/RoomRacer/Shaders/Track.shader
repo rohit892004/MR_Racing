@@ -73,6 +73,9 @@ Shader "RoomRacer/Track"
             // Set by RoadGlow: how far along the road a bright wave is, and how bright.
             float4 _RoomRacerWave;
 
+            // Set by TrackView: how far along the road the chequered line lies.
+            float _RoomRacerStart;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -139,8 +142,9 @@ Shader "RoomRacer/Track"
 
                 // Two rows of black and white squares.
                 float side = max(_StartLine * 0.5, 0.001);
-                half square = half(fmod(floor(along / side) + floor(input.road.x / side + 64), 2));
-                half start = Cover(min(along, _StartLine - along), pixel) * (1 - edge) * step(0.001, half(_StartLine));
+                float past = along - _RoomRacerStart;
+                half square = half(fmod(floor(past / side + 1024) + floor(input.road.x / side + 64), 2));
+                half start = Cover(min(past, _StartLine - past), pixel) * (1 - edge) * step(0.001, half(_StartLine));
                 color = lerp(color, half4(square.xxx * 0.9 + 0.05, 0.95), start);
 
                 color = lerp(color, _WarnColor, input.state.r * (1 - 0.35 * edge * run));

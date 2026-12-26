@@ -36,10 +36,10 @@ namespace RoomRacer.Tests
             return card;
         }
 
-        ServerEntry Serve(int digit, ServerCard card)
+        ServerEntry Serve(int digit, ServerCard card, double sleepsAfter = 60.0)
         {
             int port = FreePort();
-            var server = new FinderServer(port);
+            var server = new FinderServer(port) { SleepsAfter = sleepsAfter };
             open.Add(server);
             server.Say(card);
             return new ServerEntry { digit = digit, name = card.name, host = "127.0.0.1", port = port + 1 };
@@ -72,6 +72,9 @@ namespace RoomRacer.Tests
             Assert.AreEqual(112233, room.code);
             Assert.AreEqual("Mumbai", finder.FindRoom(112233, 0, out _).card.name);
 
+            // The list says where the players go in. The server itself may know another port.
+            Assert.AreEqual(mumbai.port, finder.FindRoom(112233, 0, out _).GamePort);
+
             // A private room only shows itself to somebody who knows its code.
             Assert.IsNull(finder.FindRoom(299999, 0, out _));
             finder.LookFor(299999);
@@ -92,6 +95,19 @@ namespace RoomRacer.Tests
         }
 
         [Test]
+        public void AHeadsetThatSleepsIsNotThere()
+        {
+            // Its game said something once, and then nothing any more, although the thread that answers still runs.
+            ServerEntry sleeps = Serve(1, Card("Sleeps", NewRoom(112233)), 0.0);
+            ServerEntry plays = Serve(2, Card("Plays", NewRoom(245678)));
+            var finder = new Finder(new[] { sleeps, plays }, false);
+            open.Add(finder);
+            Assert.IsTrue(WaitFor(() => finder.FindRoom(245678, 0, out _) != null));
+            Thread.Sleep(300);
+            Assert.IsNull(finder.FindRoom(112233, 0, out _));
+        }
+
+        [Test]
         public void ARoomFromTheCloudIsFoundToo()
         {
             var finder = new Finder(null, false);
@@ -109,6 +125,38 @@ namespace RoomRacer.Tests
             // Its player closed it, so nobody goes there any more.
             finder.Forget(card.id);
             Assert.AreEqual(0, finder.Found().Count);
+        }
+
+        [Test]
+        public void AHeadsetThatIsGoneButStillInTheListIsNotTheRightOne()
+        {
+            var finder = new Finder(null, false);
+            open.Add(finder);
+
+            // The old one had more players, but it said nothing any more for a while.
+            ServerCard old = Card("Gone", NewRoom(912345));
+            RoomCard full = old.rooms[0];
+            full.players = 3;
+            old.rooms[0] = full;
+            finder.Hear(old, "OLD", 0.05, Finder.FreshInCloud + 1.0);
+            finder.Hear(Card("There", NewRoom(912345, false, 1)), "NEW", 0.05, 1.0);
+            Assert.AreEqual("NEW", finder.FindRoom(912345, 0, out _, true).relay);
+
+            // Somebody who couldn't get to the new one either looks for a third.
+            ulong tried = finder.FindRoom(912345, 0, out _, true).card.id;
+            Assert.IsNull(finder.FindRoom(912345, 0, out _, true, one => one.card.id != tried));
+
+            // On the first look at a list nobody knows how old it is, so that proves nothing yet.
+            finder.Hear(old, "OLD", 0.05, 0.0, double.PositiveInfinity);
+            FoundServer seen = finder.Found().Find(one => one.relay == "OLD");
+            Assert.IsTrue(seen.IsFresh);
+            Assert.Greater(seen.AgeOfProof, 1000.0);
+            finder.Hear(old, "OLD", 0.05, 0.0, 2.0);
+            Assert.Less(finder.Found().Find(one => one.relay == "OLD").AgeOfProof, 3.0);
+
+            // After some more time nobody sees it at all.
+            finder.Hear(old, "OLD", 0.05, 60.0);
+            Assert.IsFalse(finder.Found().Exists(one => one.relay == "OLD"));
         }
 
         [Test]
@@ -219,6 +267,28 @@ namespace RoomRacer.Tests
             Room late = Room.Restore(saved, 4.0, out now);
             Assert.IsFalse(second.Adopt(late, now, 21.0), "the second one to try it finds the room there already");
             Assert.AreSame(moved, second.Find(9));
+        }
+
+        [Test]
+        public void APlayerWhoComesBackDoesNotReplaceTheRoom()
+        {
+            // One player loses the way to a server that is fine for the others, and brings along a copy of the room.
+            var house = new RoomHouse(1, 5, CarLimits.Usual);
+            int closed = 0;
+            house.Closed += _ => closed++;
+            house.Open(9, RoomPlan.Usual, 1000.0, out Room room);
+            byte[] saved = room.Save(RoomHouse.TimeIn(room, 1040.0));
+            Room copy = Room.Restore(saved, 12.0, out double now);
+            Assert.IsFalse(house.Adopt(copy, now, 1052.0));
+            Assert.AreSame(room, house.Find(9), "the others are still in this one");
+            Assert.AreEqual(0, closed);
+
+            // But when the room went on somewhere else in the meantime, the old one here is over.
+            byte[] later = copy.Save(now + 5.0);
+            Room newer = Room.Restore(later, 1.0, out now);
+            Assert.IsTrue(house.Adopt(newer, now, 1060.0));
+            Assert.AreSame(newer, house.Find(9));
+            Assert.AreEqual(1, closed);
         }
     }
 }

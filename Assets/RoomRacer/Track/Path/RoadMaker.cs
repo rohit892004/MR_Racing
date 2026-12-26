@@ -26,6 +26,9 @@ namespace RoomRacer
         const float CarHeight = 0.14f;
         const float CarRadius = 0.08f;
 
+        // At the first ball the car waits for the start, this far behind it.
+        const float WaitsBehind = 0.5f;
+
         const int Balls = 8;
         const int Tries = 70;
         const int MoreTries = 250;
@@ -82,7 +85,11 @@ namespace RoomRacer
                 best.AddRange(balls);
             }
             if (best.Count == 0) SmallLoop(eyes, ahead, best);
-            else if (dice.Next(2) == 0) AddHill(best, dice);
+            else
+            {
+                BeginWhereItIsStraight(best);
+                if (dice.Next(2) == 0) AddHill(best, dice);
+            }
             return best;
         }
 
@@ -192,10 +199,27 @@ namespace RoomRacer
             return Mathf.Min(path.Length, LongestRoad) - 5f * behind / all - 45f * underFeet / all;
         }
 
-        // One soft hill, where there is enough road to go up and down.
+        // The start line is at the first ball.
+        void BeginWhereItIsStraight(List<Vector3> points)
+        {
+            path.Build(points, true, settings, null);
+            int first = 0;
+            float least = float.PositiveInfinity;
+            for (int i = 0; i < points.Count; i++)
+            {
+                float trouble = path.TroubleAt(path.Nearest(points[i]), WaitsBehind);
+                if (trouble >= least) continue;
+                least = trouble;
+                first = i;
+            }
+            points.AddRange(points.GetRange(0, first));
+            points.RemoveRange(0, first);
+        }
+
+        // One soft hill, where there is enough road to go up and down. The start stays level.
         void AddHill(List<Vector3> points, System.Random dice)
         {
-            int at = dice.Next(points.Count);
+            int at = 2 + dice.Next(points.Count - 3);
             points[at] += Vector3.up * (0.14f + 0.12f * (float)dice.NextDouble());
         }
 

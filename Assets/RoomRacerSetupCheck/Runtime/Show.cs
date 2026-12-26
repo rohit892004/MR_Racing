@@ -49,6 +49,48 @@ namespace RoomRacer
         }
     }
 
+    /// <summary>Points at a spot on the floor, and holds the trigger or not.</summary>
+    public sealed class PullingHand : TrackInput
+    {
+        public Vector3 from, at;
+        int pressedAt = -1;
+        bool holds;
+
+        public void Press()
+        {
+            pressedAt = Time.frameCount + 1;
+            holds = true;
+        }
+
+        public void LetGo() => holds = false;
+
+        public override bool PlacePressed => Time.frameCount == pressedAt;
+        public override bool PlaceHeld => holds && Time.frameCount >= pressedAt;
+        public override bool UndoPressed => false;
+        public override bool ClearPressed => false;
+
+        public override bool TryGetRay(out Ray ray)
+        {
+            ray = new Ray(from, at - from);
+            return true;
+        }
+    }
+
+    /// <summary>A gamepad with nothing but a gas pedal.</summary>
+    public sealed class PretendPedal : CarInput
+    {
+        public float gas;
+
+        public override CarControls Controls => new CarControls { gas = gas };
+        public override bool PutBackPressed => false;
+        public override InputKind Kind => InputKind.Gamepad;
+        public override bool IsThere => true;
+        public override bool IsUsed => true;
+        public override string Name => "Pretend pedal";
+        public override PadBrand Brand => PadBrand.Xbox;
+        public override string Label(PadUse use) => "[RT]";
+    }
+
     public sealed class Show : MonoBehaviour
     {
         public static Action<string> Shoot;
@@ -74,6 +116,10 @@ namespace RoomRacer
             if (!File.Exists(file)) return;
             what = File.ReadAllText(file).Trim();
             if (Application.isEditor) File.Delete(file);
+#if UNITY_EDITOR
+            // The trailer is filmed in a drawn living room. It has to stand there before the game looks for its floor.
+            if (what.Contains("film")) FilmRoom.Build();
+#endif
             if (what.Length > 0) new GameObject("Show").AddComponent<Show>();
         }
 
@@ -98,6 +144,11 @@ namespace RoomRacer
             }
             if (what.StartsWith("forget")) { Progress.ForgetStory(); Say("forgot the story"); Finished?.Invoke(); return; }
 #if UNITY_EDITOR
+            if (what.StartsWith("film"))
+            {
+                gameObject.AddComponent<Film>().Begin(game, builder, racer, buttons, what, Done);
+                return;
+            }
             if (what.StartsWith("pads"))
             {
                 gameObject.AddComponent<PlayPads>().Begin(game, racer, buttons, Snap, MakeRoad, looks => looksAtCar = looks, Done);
@@ -109,7 +160,13 @@ namespace RoomRacer
                 gameObject.AddComponent<PlayTogether>().Begin(game, builder, racer, buttons, what, Snap, MakeRoad, looks => looksAtCar = looks, Done);
                 return;
             }
-            StartCoroutine(Guard(what.StartsWith("free") ? Free() : what.StartsWith("hold") ? Hold() : what.StartsWith("road") ? Road() : Story(), Done));
+            if (what.StartsWith("one"))
+            {
+                buttons.rests = true;
+                gameObject.AddComponent<PlayQuest>().Begin(game, builder, racer, Snap, MakeRoad, looks => looksAtCar = looks, Done);
+                return;
+            }
+            StartCoroutine(Guard(what.StartsWith("free") ? Free() : what.StartsWith("hold") ? Hold() : what.StartsWith("road") ? Road() : what.StartsWith("away") ? Away() : what.StartsWith("stuck") ? Stuck() : Story(), Done));
         }
 
         /// <summary>Runs steps, and steps in steps. When one of them breaks, it says so and the show ends, instead of standing still.</summary>
@@ -174,6 +231,13 @@ namespace RoomRacer
         void MakeRoad()
         {
             var points = new List<Vector3>();
+#if UNITY_EDITOR
+            if (what.Contains("film"))
+            {
+                builder.Layout.Set(FilmRoom.Road(), true);
+                return;
+            }
+#endif
             if (GameObject.Find("Room") != null)
             {
                 foreach (Vector3 point in TestRoomTrack()) points.Add(point);
@@ -193,6 +257,144 @@ namespace RoomRacer
         {
             Type plan = Type.GetType("RoomRacer.TestRoomPlan, RoomRacer.TestRoom");
             return (List<Vector3>)plan.GetMethod("ExampleTrack").Invoke(null, new object[] { 0.015f });
+        }
+
+        // A wall across the road, which the car can't push away. Without help it would stand there for ever.
+        IEnumerator Stuck()
+        {
+            Progress.HasMetMira = true;
+            buttons.rests = true;
+            looksAtCar = true;
+            yield return Until(() => Page() != null && Page().title == "ROOM RACER", 30f);
+            MakeRoad();
+            yield return new WaitForSeconds(0.5f);
+            float wallAt = builder.Path.Length * 0.35f;
+            TrackSample at = builder.Path.Evaluate(wallAt);
+
+            // On the road the car drives through everything that belongs to the room. This layer doesn't.
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.layer = 2;
+            wall.transform.SetPositionAndRotation(at.position + Vector3.up * 0.1f, Quaternion.LookRotation(at.forward));
+            wall.transform.localScale = new Vector3(1.4f, 0.3f, 0.05f);
+            Say($"road of {builder.Path.Length:0.0} m, a wall at {wallAt:0.0} m");
+
+            int help = 0;
+            float stands = 0f, longest = 0f, nextLine = 0f;
+            racer.WasPutBack += asked => { help++; Say($"put back to {racer.Place:0.0} m"); };
+            for (float t = 0f; t < 25f; t += Time.deltaTime)
+            {
+                stands = Mathf.Abs(racer.Car.Speed) < 0.05f ? stands + Time.deltaTime : 0f;
+                longest = Mathf.Max(longest, stands);
+                if (t >= nextLine)
+                {
+                    Vector3 spot = racer.Car.transform.position;
+                    Say($"{t:00} s: place {racer.Place:0.0}, at {spot.x:0.00} {spot.y:0.00} {spot.z:0.00}, speed {racer.Car.Speed:0.0}, wheels {racer.Car.WheelsOnGround}, on road {racer.Car.IsOnRoad}");
+                    nextLine += 2.5f;
+                }
+                yield return null;
+            }
+            yield return Snap("01_stuck");
+            Say($"in 25 s: put back {help} times, the longest stand {longest:0.0} s");
+            Expect(help >= 3, "somebody helps the car each time");
+            Expect(longest < 3f, "it never stands for long");
+
+            // Whoever only waits, or slides on the spot with the handbrake, isn't stuck.
+            Destroy(wall);
+            racer.PutHome();
+            help = 0;
+            Get<Steps>(game, "steps").Run((IEnumerator)typeof(Game).GetMethod("FreeDrive", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(game, null));
+            yield return new WaitForSeconds(5f);
+            Expect(help == 0, "nobody helps a car that just waits");
+            Done();
+        }
+
+        // ------------------------------------------------------------------ away for a moment
+
+        /// <summary>As if Meta's menu opened or closed, or the headset came off. In the Quest scene Meta's own events do that.</summary>
+        public static void Meta(string what)
+        {
+            if (FindAnyObjectByType<HeadsetAttention>() == null)
+            {
+                Attention.IsHere = what.EndsWith("Acquired") || what.EndsWith("Mounted") && !what.EndsWith("Unmounted");
+                return;
+            }
+            var all = (Action)typeof(OVRManager).GetField(what, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            if (all == null) Say($"!! WRONG: nobody listens to {what}");
+            all?.Invoke();
+        }
+
+        void Expect(bool isRight, string what)
+        {
+            if (!isRight) errors++;
+            Say((isRight ? "right: " : "!! WRONG: not ") + what);
+        }
+
+        IEnumerator Away()
+        {
+            Progress.HasMetMira = true;
+            buttons.rests = true;
+            yield return Until(() => Page() != null && Page().title == "ROOM RACER", 30f);
+            if (builder.Layout.Points.Count == 0) MakeRoad();
+            looksAtCar = true;
+            yield return new WaitForSeconds(2.5f);
+            Say($"in the main menu, the robot drives with {racer.Car.Speed:0.0}");
+
+            // Meta's menu over the main menu: everything stands still, no button counts, and then it goes on by itself.
+            CardPage menu = Page();
+            Meta("InputFocusLost");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Vector3 spot = racer.Car.transform.position;
+            buttons.Do("down", "ok", "menu");
+            yield return new WaitForSecondsRealtime(1f);
+            Expect(Time.timeScale == 0f && AudioListener.pause, "time and sound stand still in the main menu");
+            Expect(Page() == menu && menu.selected == 0, "the buttons do nothing there");
+            Expect(Vector3.Distance(spot, racer.Car.transform.position) < 0.003f, "the car stands still there");
+            Meta("InputFocusAcquired");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Expect(Time.timeScale == 1f && !AudioListener.pause, "it goes on by itself");
+            Expect(Page() == menu, "the main menu is still there");
+            Expect(Vector3.Distance(spot, racer.Car.transform.position) > 0.05f, "the robot drives on");
+
+            // While driving: the pause menu comes, and it waits until the player says so.
+            Get<Steps>(game, "steps").Run((IEnumerator)typeof(Game).GetMethod("FreeDrive", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(game, null));
+            var pad = racer.gameObject.AddComponent<PretendPedal>();
+            yield return new WaitForSeconds(1.5f);
+            pad.gas = 1f;
+            yield return Until(() => racer.Car.Speed > 0.6f, 12f);
+            Say($"free driving with {racer.Car.Speed:0.0}. Card: {(Page() == null ? "none" : Page().title)}");
+            foreach (string way in new[] { "InputFocus", "HMD" })
+            {
+                bool isMenu = way == "InputFocus";
+                Meta(isMenu ? "InputFocusLost" : "HMDUnmounted");
+                yield return new WaitForSecondsRealtime(isMenu ? 0.15f : 0.8f);
+                spot = racer.Car.transform.position;
+                Expect(Page() != null && Page().title == "Pause", $"the pause menu is there ({way})");
+                buttons.Do("ok");
+                yield return new WaitForSecondsRealtime(1f);
+                Expect(Page() != null && Page().title == "Pause" && Time.timeScale == 0f && AudioListener.pause, "it waits while the player is away");
+                Expect(Vector3.Distance(spot, racer.Car.transform.position) < 0.003f, "the car waits too");
+                yield return Snap(isMenu ? "01_menu_open" : "02_headset_off");
+                Meta(isMenu ? "InputFocusAcquired" : "HMDMounted");
+                buttons.Do("ok");
+                yield return new WaitForSecondsRealtime(0.2f);
+                Expect(Page() != null && Page().title == "Pause", "the press that closed Meta's menu doesn't count");
+                yield return new WaitForSecondsRealtime(0.6f);
+                Expect(Page() != null && Page().title == "Pause" && Time.timeScale == 0f, "it still waits after that");
+                buttons.Do("ok");
+                yield return new WaitForSecondsRealtime(0.5f);
+                Expect((Page() == null || Page().title != "Pause") && Time.timeScale == 1f && !AudioListener.pause, "it goes on after Go on");
+                yield return new WaitForSecondsRealtime(1.2f);
+                Expect(racer.Car.Speed > 0.3f, "the car drives again");
+            }
+
+            // Somebody only pushes the headset up a little.
+            Meta("HMDUnmounted");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Meta("HMDMounted");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Expect(FindAnyObjectByType<HeadsetAttention>() == null || Page() == null || Page().title != "Pause", "a blink is no pause");
+            Destroy(pad);
+            Done();
         }
 
         // Takes the car with pretend hands in the Quest scene.
@@ -297,21 +499,54 @@ namespace RoomRacer
             yield return Choose("Draw it myself");
             SayRoad("draw");
             yield return Snap("05_draw");
-            foreach (Vector3 point in new[] { new Vector3(-0.8f, 0.015f, -0.3f), new Vector3(-0.9f, 0.015f, 0.8f), new Vector3(0.3f, 0.015f, 1.2f), new Vector3(1.0f, 0.015f, 0.2f) })
+
+            // A pretend hand holds the trigger and pulls the road along, through the legs of the table and back to the first ball.
+            var hand = gameObject.AddComponent<PullingHand>();
+            var slot = typeof(TrackBuilder).GetField("input", BindingFlags.Instance | BindingFlags.NonPublic);
+            object mouse = slot.GetValue(builder);
+            slot.SetValue(builder, hand);
+            var way = new[] { new Vector3(1.3f, 0f, -0.6f), new Vector3(-1.0f, 0f, -0.7f), new Vector3(-1.4f, 0f, 1.0f), new Vector3(-1.1f, 0f, 2.6f), new Vector3(0.9f, 0f, 2.9f), new Vector3(1.4f, 0f, 1.2f), new Vector3(1.3f, 0f, -0.55f) };
+            hand.from = eyes.position + new Vector3(0.2f, -0.3f, 0.3f);
+            hand.at = way[0];
+            yield return null;
+            hand.Press();
+            for (int i = 1; i < way.Length && !builder.Layout.IsClosed; i++)
             {
-                builder.Layout.Add(point);
-                yield return new WaitForSeconds(0.4f);
-                SayRoad("drawing");
+                while (hand.at != way[i] && !builder.Layout.IsClosed)
+                {
+                    hand.at = Vector3.MoveTowards(hand.at, way[i], 1.6f * Time.deltaTime);
+                    yield return null;
+                }
+                SayRoad($"pulled to {i}");
+                if (i == 2 || i == 5) yield return Snap("06_pulled" + i);
             }
-            yield return Snap("06_drawn");
-            buttons.Do("ok");
-            yield return new WaitForSeconds(0.8f);
-            SayRoad("closed with A");
+            hand.LetGo();
+            Say($"closed by itself: {builder.Layout.IsClosed}, mending {builder.IsMending}");
+            yield return null;
+            SayRoad("just closed");
             yield return Snap("07_closed");
-            buttons.Do("ok");
-            yield return new WaitForSeconds(0.8f);
-            SayRoad("after that");
+            float mended = Time.unscaledTime;
+            yield return Until(() => !builder.IsMending, 8f);
+            yield return new WaitForSeconds(0.3f);
+            SayRoad($"mended in {Time.unscaledTime - mended - 0.3f:0.0} s");
             yield return Snap("08_after");
+            slot.SetValue(builder, mouse);
+
+            // Somebody with a gamepad steps on the gas, and that is enough.
+            var pad = racer.gameObject.AddComponent<PretendPedal>();
+            yield return new WaitForSeconds(0.3f);
+            SayRoad("with a gamepad in the hand");
+            yield return Snap("08_gamepad");
+            pad.gas = 1f;
+            yield return new WaitForSeconds(1.2f);
+            SayRoad("after the gas");
+            Say(Page() == null ? $"it drives, speed {racer.Car.Speed:0.0}" : "!! WRONG: the gas did nothing");
+            yield return Snap("08_drives");
+            Destroy(pad);
+            buttons.Do("menu");
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Choose("Main menu");
+            yield return Until(() => Page() != null && Page().title == "ROOM RACER", 5f);
 
             // Wider for several players, as a room does it.
             foreach (float width in new[] { 0.75f, 0.9f, 1.1f })

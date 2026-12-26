@@ -17,5 +17,17 @@ namespace RoomRacer
         /// belongs to the mode.
         /// </summary>
         public abstract IEnumerator Play(Stage stage);
+
+        /// <summary>Others play too at this moment. Then the game can't stand still while the player opens Meta's menu.</summary>
+        public virtual bool IsWithOthers => false;
+
+        /// <summary>A server somewhere keeps something about this player. Settings > Privacy then offers to delete it.</summary>
+        public virtual bool IsKnownOutside => false;
+
+        /// <summary>Deletes that, after asking the player.</summary>
+        public virtual IEnumerator Forget(Stage stage)
+        {
+            yield break;
+        }
     }
 }

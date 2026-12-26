@@ -24,8 +24,11 @@ namespace RoomRacer
         // Farther from the last spot than this, the car has jumped to another part of the track (metres).
         const float Near = 0.5f;
 
-        // Slower than this with a pedal down, off the road, the car is stuck (metres per second).
-        const float StuckSpeed = 0.08f;
+        // A car that stays within this circle while the player pushes a pedal is stuck (metres). On the road too: it can hang on the
+        // edge, with its wheels in the air. Most players push the pedal again and again then, so for this long after a push they are
+        // still trying (seconds).
+        const float StuckWithin = 0.06f;
+        const float StillTrying = 0.8f;
 
         [SerializeField] Car car;
 
@@ -36,6 +39,8 @@ namespace RoomRacer
         float place;
         float inTrouble;
         float offRoadFor;
+        float triedAt = float.NegativeInfinity;
+        Vector3 wasFreeAt;
         float lowest;
         bool hasDriven;
         bool isAway;
@@ -161,8 +166,14 @@ namespace RoomRacer
 
         bool NeedsHelp()
         {
-            bool stuck = !car.IsOnRoad && driver.IsDriving && Mathf.Abs(car.Speed) < StuckSpeed;
-            return stuck || car.WheelsOnGround == 0 || car.transform.up.y < 0.3f;
+            // Gas and brake together, or the handbrake, keep it on the spot on purpose.
+            CarControls pedals = car.Controls;
+            bool wantsToGo = (pedals.gas > 0.1f || pedals.boost) != (pedals.brake > 0.1f) && !pedals.handbrake;
+            if (wantsToGo) triedAt = Time.time;
+            Vector3 here = car.transform.position;
+            bool isFree = Time.time > triedAt + StillTrying || Vector3.Distance(here, wasFreeAt) > StuckWithin;
+            if (isFree) wasFreeAt = here;
+            return !isFree || car.WheelsOnGround == 0 || car.transform.up.y < 0.3f;
         }
     }
 }

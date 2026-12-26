@@ -70,7 +70,9 @@ namespace RoomRacer.Online
                 cars[seat] = null;
                 Ways[seat] = null;
             }
-            Object.Destroy(model.Transform.gameObject);
+
+            // When the whole game closes, it can already be gone.
+            if (model.Transform != null) Object.Destroy(model.Transform.gameObject);
         }
     }
 }

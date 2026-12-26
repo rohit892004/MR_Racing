@@ -26,8 +26,10 @@ namespace RoomRacer.Online
         const float LookEvery = 2.6f;
         const float LookForOneEvery = 1.4f;
         const float LookAsServerEvery = 4f;
+        const float LookAfterMoveEvery = 2f;
         const float TellAtMostEvery = 1.5f;
         const float BeatEvery = 9f;
+        const float NewsEvery = 4.5f;
         const float TryAgainAfter = 5f;
         const float LongestWait = 9f;
 
@@ -52,13 +54,43 @@ namespace RoomRacer.Online
         bool isTelling;
         float tellAt;
         float beatAt;
+        float newsAt;
+        int news;
         int roomNumber;
+
+        // The last news from every headset in the list, and since when it is there. When it changed from one look to the next, the
+        // headset surely was still there at the look before.
+        readonly Dictionary<ulong, (string news, float at, float seenAt, float provenAt)> heard = new Dictionary<ulong, (string, float, float, float)>();
 
         /// <summary>With another name here this program is another player. For tests with several on one computer.</summary>
         public string Profile { get; set; } = "";
 
         public override bool IsReady => UnityServices.State == ServicesInitializationState.Initialized && AuthenticationService.Instance.IsSignedIn;
         public override string Trouble => IsReady ? "" : trouble;
+
+        // Remembered here, because asking the cloud would mean talking to it.
+        const string Known = "RoomRacer.online.known";
+
+        public override bool IsKnown => PlayerPrefs.GetInt(Known, 0) != 0;
+
+        public override async void Forget(Action<bool> done)
+        {
+            bool worked = false;
+            try
+            {
+                await EnterAsync();
+                await AuthenticationService.Instance.DeleteAccountAsync();
+                PlayerPrefs.DeleteKey(Known);
+                PlayerPrefs.Save();
+                worked = true;
+                Log("cloud: the number is deleted");
+            }
+            catch (Exception error)
+            {
+                Log($"cloud: the number is not deleted, {error.GetType().Name}: {error.Message}");
+            }
+            done(worked);
+        }
 
         public override void LookFor(Finder newFinder)
         {
@@ -94,13 +126,7 @@ namespace RoomRacer.Online
             isSigningIn = true;
             try
             {
-                if (UnityServices.State == ServicesInitializationState.Uninitialized)
-                {
-                    var options = new InitializationOptions();
-                    if (Profile.Length > 0) options.SetProfile(Profile);
-                    await UnityServices.InitializeAsync(options);
-                }
-                if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                await EnterAsync();
                 trouble = "";
                 Log("cloud: signed in");
                 if (!hasMeasured) await Measure();
@@ -112,6 +138,20 @@ namespace RoomRacer.Online
                 Log($"cloud: not signed in, {error.GetType().Name}: {error.Message}");
             }
             isSigningIn = false;
+        }
+
+        // The first time the cloud makes up a number. After that it is the same one again.
+        async Task EnterAsync()
+        {
+            if (UnityServices.State == ServicesInitializationState.Uninitialized)
+            {
+                var options = new InitializationOptions();
+                if (Profile.Length > 0) options.SetProfile(Profile);
+                await UnityServices.InitializeAsync(options);
+            }
+            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            PlayerPrefs.SetInt(Known, 1);
+            PlayerPrefs.Save();
         }
 
         // Which relay is the nearest? And do the game's messages get there? Some networks only let web pages through.
@@ -139,6 +179,9 @@ namespace RoomRacer.Online
         }
 
         // ---- a place on a relay
+
+        // Only rooms of the same kind are found.
+        string Kind => ServerCard.Version + Circle;
 
         public override RelayPlace Open()
         {
@@ -197,10 +240,12 @@ namespace RoomRacer.Online
         {
             isLooking = true;
             (int code, ulong room) = to.Wanted;
-            float again = card != null ? LookAsServerEvery : room != 0 || code != 0 ? LookForOneEvery : LookEvery;
+
+            // A room that has just moved here can be somewhere else too.
+            float again = card != null ? card.rooms[0].epoch > 0 ? LookAfterMoveEvery : LookAsServerEvery : room != 0 || code != 0 ? LookForOneEvery : LookEvery;
             try
             {
-                var filters = new List<QueryFilter> { new QueryFilter(QueryFilter.FieldOptions.S3, ServerCard.Version.ToString(), QueryFilter.OpOptions.EQ) };
+                var filters = new List<QueryFilter> { new QueryFilter(QueryFilter.FieldOptions.S3, Kind, QueryFilter.OpOptions.EQ) };
                 if (room != 0) filters.Add(new QueryFilter(QueryFilter.FieldOptions.S2, Spell(room), QueryFilter.OpOptions.EQ));
                 else if (code != 0) filters.Add(new QueryFilter(QueryFilter.FieldOptions.S1, Spell(code), QueryFilter.OpOptions.EQ));
                 else filters.Add(new QueryFilter(QueryFilter.FieldOptions.N1, "0", QueryFilter.OpOptions.GT));
@@ -222,19 +267,26 @@ namespace RoomRacer.Online
         // A room that moved to another headset is in the list twice for a while. The newer one is right.
         void Hand(List<Lobby> lobbies, Finder to)
         {
+            float now = Time.unscaledTime;
             var newest = new Dictionary<ulong, (ServerCard card, string way)>();
             foreach (Lobby one in lobbies)
             {
                 if (one.Data == null || !one.Data.TryGetValue("card", out DataObject text) || !one.Data.TryGetValue("way", out DataObject there)) continue;
                 ServerCard found = Read(text.Value);
-                if (found == null || string.IsNullOrEmpty(there.Value)) continue;
+
+                // A server that looks for another one with the same room doesn't have to find itself.
+                if (found == null || string.IsNullOrEmpty(there.Value) || card != null && found.id == card.id) continue;
+                string latest = one.Data.TryGetValue("news", out DataObject number) ? number.Value : "";
+                if (!heard.TryGetValue(found.id, out (string news, float at, float seenAt, float provenAt) before)) heard[found.id] = (latest, now, now, float.NegativeInfinity);
+                else if (before.news != latest) heard[found.id] = (latest, now, now, before.seenAt);
+                else heard[found.id] = (latest, before.at, now, before.provenAt);
                 RoomCard room = found.rooms[0];
                 if (newest.TryGetValue(room.id, out (ServerCard card, string way) known) && known.card.rooms[0].epoch >= room.epoch) continue;
                 newest[room.id] = (found, there.Value);
             }
 
             // There and back, and the other player is about as far from the relay as this one.
-            foreach ((ServerCard found, string there) in newest.Values) to.Hear(found, there, trip * 2.0);
+            foreach ((ServerCard found, string there) in newest.Values) to.Hear(found, there, trip * 2.0, now - heard[found.id].at, now - heard[found.id].provenAt);
         }
 
         // Anybody could write something into the list, so it is checked like every other message.
@@ -272,14 +324,18 @@ namespace RoomRacer.Online
             {
                 RoomCard room = card.rooms[0];
                 string text = Convert.ToBase64String(FinderPackets.Answer(card, 0, 0, room.id, FinderPackets.AskLength));
-                if (lobby == null || text != told)
+                if (lobby == null || text != told || Time.unscaledTime >= newsAt)
                 {
+                    // The others see from the number that this headset is still there.
+                    newsAt = Time.unscaledTime + NewsEvery;
+                    news++;
                     int free = room.plan.isPrivate ? 0 : Room.MostPlayers - room.players;
                     DataObject Public(string value, DataObject.IndexOptions index = default) => new DataObject(DataObject.VisibilityOptions.Public, value, index);
                     var data = new Dictionary<string, DataObject>
                     {
                         ["card"] = Public(text), ["way"] = Public(way), ["code"] = Public(Spell(room.code), DataObject.IndexOptions.S1), ["room"] = Public(Spell(room.id), DataObject.IndexOptions.S2),
-                        ["version"] = Public(ServerCard.Version.ToString(), DataObject.IndexOptions.S3), ["free"] = Public(free.ToString(), DataObject.IndexOptions.N1),
+                        ["version"] = Public(Kind, DataObject.IndexOptions.S3), ["free"] = Public(free.ToString(), DataObject.IndexOptions.N1),
+                        ["news"] = Public(news.ToString()),
                     };
                     if (lobby != null) await LobbyService.Instance.UpdateLobbyAsync(lobby, new UpdateLobbyOptions { Data = data });
                     else
@@ -316,7 +372,7 @@ namespace RoomRacer.Online
             card = null;
             told = null;
             roomNumber++;
-            tellAt = beatAt = 0f;
+            tellAt = beatAt = newsAt = 0f;
             if (lobby != null) Delete(lobby);
             lobby = null;
         }

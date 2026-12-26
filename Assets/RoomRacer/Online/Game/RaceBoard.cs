@@ -83,6 +83,9 @@ namespace RoomRacer.Online
             sign.Apply();
         }
 
-        public void Remove() => Object.Destroy(sign.gameObject);
+        public void Remove()
+        {
+            if (sign != null) Object.Destroy(sign.gameObject);
+        }
     }
 }

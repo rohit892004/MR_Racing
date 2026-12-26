@@ -8,6 +8,7 @@ namespace RoomRacer
     {
         readonly List<Transform> wheels = new List<Transform>();
         readonly List<Transform> frontHubs = new List<Transform>();
+        readonly List<Transform> fans = new List<Transform>();
         readonly float wheelRadius;
 
         public Transform Transform { get; }
@@ -54,7 +55,10 @@ namespace RoomRacer
         void FindWheels()
         {
             foreach (Transform part in Transform.GetComponentsInChildren<Transform>(true))
+            {
                 if (part.name == "Rolling") wheels.Add(part);
+                if (part.name == "Fan") fans.Add(part);
+            }
             foreach (Transform wheel in wheels)
                 if (wheel.parent != Transform && wheel.parent.localPosition.z > 0f) frontHubs.Add(wheel.parent);
         }
@@ -79,6 +83,7 @@ namespace RoomRacer
             Transform.SetPositionAndRotation(position, rotation);
             float turn = driven / Mathf.Max(wheelRadius, 0.001f) * Mathf.Rad2Deg;
             foreach (Transform wheel in wheels) wheel.Rotate(turn, 0f, 0f, Space.Self);
+            foreach (Transform fan in fans) fan.Rotate(0f, 0f, Mathf.Abs(driven) * CarView.FanTurn, Space.Self);
         }
 
         /// <summary>Turns the front wheels (degrees, to the right).</summary>

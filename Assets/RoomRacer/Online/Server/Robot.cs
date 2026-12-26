@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using UnityEngine;
@@ -12,6 +13,13 @@ namespace RoomRacer.Online
     [AddComponentMenu("")]
     public sealed class Robot : MonoBehaviour
     {
+        // A guest leaves when the last person is gone for this long, or doesn't come back in this time. Then it stays away from that
+        // room (seconds).
+        const float StaysWithoutPerson = 3f;
+        const float WaitsForPerson = 60f;
+        const float StaysAwayFor = 60f;
+        const float TriesAgainAfter = 20f;
+
         ServerWords words;
         Action<string> say;
         RoomClient client;
@@ -26,6 +34,8 @@ namespace RoomRacer.Online
         float dropAt;
         float backAt;
         float endsAt;
+        float personAt;
+        ulong triedRoom;
         int races;
         int nextSpark;
         int granted, refused, corrected, losses;
@@ -36,6 +46,7 @@ namespace RoomRacer.Online
         readonly CarReport[] shown = new CarReport[Room.MostPlayers];
         readonly bool[] isShown = new bool[Room.MostPlayers];
         readonly float[] fastest = new float[Room.MostPlayers];
+        readonly Dictionary<ulong, float> avoided = new Dictionary<ulong, float>();
 
         public void Begin(OnlineSettings settings, ServerWords words, Action<string> say)
         {
@@ -46,7 +57,12 @@ namespace RoomRacer.Online
             if (words.Has("notes")) notes = new StreamWriter(words.Text("notes"), false);
 #if ROOMRACER_CLOUD
             // Each robot is another player for the cloud.
-            if (words.Has("relay")) gameObject.AddComponent<UnityRelay>().Profile = "robot" + words.Number("seed", 1);
+            if (words.Has("relay"))
+            {
+                var relay = gameObject.AddComponent<UnityRelay>();
+                relay.Profile = "robot" + words.Number("seed", 1);
+                if (words.Has("circle")) relay.Circle = words.Text("circle");
+            }
 #endif
             ServerEntry[] servers = ServerList.Parse(words.Has("servers") ? words.Text("servers").Replace(';', '\n') : settings.servers);
             client = RoomClient.Make(settings, new PlayerKey(PlayerKey.NewSecret()), PlayerName.Random(dice), servers);
@@ -72,6 +88,8 @@ namespace RoomRacer.Online
             {
                 say($"{client.Name}: {state} -> {client.State}{(client.State == LinkState.Alone ? $" ({client.Problem}, lost {client.WasLost})" : "")}{(client.IsHost ? " as the server" : "")}");
                 if (client.State == LinkState.ComingBack) losses++;
+                if (client.State == LinkState.Connecting) personAt = time;
+                if (client.State == LinkState.Alone && state == LinkState.Connecting) avoided[triedRoom] = time + TriesAgainAfter;
                 state = client.State;
                 if (state == LinkState.Alone) waitUntil = time + 2f;
             }
@@ -85,7 +103,25 @@ namespace RoomRacer.Online
             }
             if (client.State == LinkState.Alone) LookForRoom(time);
             else if (client.Sheet != null && client.MySeat >= 0) Play(time);
+            if (words.Has("guest")) LeaveWithTheLastPerson(time);
             Note(time);
+        }
+
+        // It came to race with people. Without them it goes to the next room, so nobody waits for it there.
+        void LeaveWithTheLastPerson(float time)
+        {
+            if (client.State == LinkState.Alone || client.Sheet == null) return;
+            bool isExpected = false;
+            foreach (SeatSheet player in client.Sheet.seats)
+            {
+                if (player.pad == PadKind.Robot) continue;
+                isExpected = true;
+                if (player.isConnected && client.State == LinkState.InRoom) personAt = time;
+            }
+            if (time - personAt < (isExpected ? WaitsForPerson : StaysWithoutPerson)) return;
+            say($"{client.Name}: nobody is here any more");
+            avoided[client.Sheet.id] = time + StaysAwayFor;
+            client.Leave();
         }
 
         void LookForRoom(float time)
@@ -108,7 +144,8 @@ namespace RoomRacer.Online
             foreach (FoundServer server in client.Finder.Found())
                 foreach (RoomCard room in server.card.rooms)
                 {
-                    if (room.IsFull || code != 0 && room.code != code) continue;
+                    if (room.IsFull || code != 0 && room.code != code || avoided.TryGetValue(room.id, out float until) && time < until) continue;
+                    triedRoom = room.id;
                     client.Join(server, room);
                     return;
                 }

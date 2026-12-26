@@ -1,55 +1,69 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
 namespace RoomRacer
 {
     /// <summary>
-    /// Right Quest controller: trigger places or drags a point, B undoes, holding B for a second clears the track.
+    /// Right Quest controller: a pull of the trigger places a ball, holding it pulls the road along or drags a ball. B undoes, and
+    /// holding B for a second clears the track. The left controller does the same with Y while the right one is away.
     /// Only compiled when the Meta XR Core SDK is in the project.
     /// </summary>
     [AddComponentMenu("Room Racer/Quest Track Input")]
     public sealed class QuestTrackInput : TrackInput
     {
-        const OVRInput.Controller Hand = OVRInput.Controller.RTouch;
         const float HoldToClear = 1f;
 
-        [Tooltip("Where the ray starts. Leave empty to use the right controller of the camera rig in the scene.")]
+        // Once pulled, the trigger holds until the finger is nearly off it. On the way around the room nobody presses evenly.
+        const float LetGo = 0.25f;
+
+        [Tooltip("Where the ray of the right hand starts. Leave empty to use the right controller of the camera rig in the scene.")]
         [SerializeField] Transform aim;
 
+        OVRCameraRig rig;
         float undoHeldFor;
         bool clearNow;
         Coroutine buzz;
 
-        // Asking for this controller by name leaves out hand tracking. Fingers around an Xbox controller can look like
-        // a pinch, and Meta's kit reports that as a button.
-        public override bool PlacePressed => OVRInput.GetDown(OVRInput.RawButton.RIndexTrigger, Hand);
-        public override bool PlaceHeld => OVRInput.Get(OVRInput.RawButton.RIndexTrigger, Hand);
-        public override bool UndoPressed => OVRInput.GetDown(OVRInput.RawButton.B, Hand);
+        // Quest Pads only looks at the controllers, never at hands. Fingers around an Xbox controller can look like a pinch, and
+        // Meta's kit reports that as a button.
+        static QuestPad Hand => QuestPads.IsLeftAlone ? QuestPads.Left : QuestPads.Right;
+        static OVRInput.Controller Buzzer => QuestPads.IsLeftAlone ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
+        static bool WentDown(Func<QuestPad, bool> button) => QuestPads.IsLeftAlone ? QuestPads.LeftWentDown(button) : QuestPads.RightWentDown(button);
+
+        public override bool PlacePressed => WentDown(pad => pad.TriggerPressed);
+        public override bool PlaceHeld => Hand.trigger > LetGo;
+        public override bool UndoPressed => WentDown(pad => pad.upper);
         public override bool ClearPressed => clearNow;
+        public override string Pointer => QuestPads.Left.isThere && QuestPads.Right.isThere ? "the right Quest controller" : "the Quest controller";
 
         void Start()
         {
 #if ROOMRACER_MRUK
             live = gameObject.AddComponent<LiveRoom>();
 #endif
-            if (aim != null) return;
-            OVRCameraRig rig = FindAnyObjectByType<OVRCameraRig>();
-            if (rig != null) aim = rig.rightControllerAnchor;
+            rig = FindAnyObjectByType<OVRCameraRig>();
+            if (aim == null && rig != null) aim = rig.rightControllerAnchor;
         }
 
         void Update()
         {
             float heldBefore = undoHeldFor;
-            undoHeldFor = OVRInput.Get(OVRInput.RawButton.B, Hand) ? undoHeldFor + Time.deltaTime : 0f;
+            undoHeldFor = Hand.upper ? undoHeldFor + Time.deltaTime : 0f;
             clearNow = heldBefore < HoldToClear && undoHeldFor >= HoldToClear;
         }
 
-        void OnDisable() => OVRInput.SetControllerVibration(0f, 0f, Hand);
+        void OnDisable()
+        {
+            OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
+            OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.RTouch);
+        }
 
         public override bool TryGetRay(out Ray ray)
         {
-            bool pointing = aim != null && OVRInput.IsControllerConnected(Hand);
-            ray = pointing ? new Ray(aim.position, aim.forward) : default;
+            Transform from = QuestPads.IsLeftAlone && rig != null ? rig.leftControllerAnchor : aim;
+            bool pointing = from != null && Hand.isThere;
+            ray = pointing ? new Ray(from.position, from.forward) : default;
             return pointing;
         }
 
@@ -94,9 +108,10 @@ namespace RoomRacer
 
         static IEnumerator Buzz(float strength, float seconds)
         {
-            OVRInput.SetControllerVibration(1f, strength, Hand);
+            OVRInput.Controller hand = Buzzer;
+            OVRInput.SetControllerVibration(1f, strength, hand);
             yield return new WaitForSeconds(seconds);
-            OVRInput.SetControllerVibration(0f, 0f, Hand);
+            OVRInput.SetControllerVibration(0f, 0f, hand);
         }
     }
 }

@@ -29,8 +29,10 @@ namespace RoomRacer.Online
         const float LongestTry = 7f;
         const float LongestTryThroughRelay = 16f;
         const float SameServerFirst = 3f;
-        const float SameHeadsetFirst = 5f;
+        const float SameHeadsetFirst = 4f;
+        const float OthersFirst = 3.5f;
         const float NextInLineAfter = 2.5f;
+        const float NextInLineThroughRelay = 4f;
         const float GivesUpAfter = 60f;
         const float LongestLeave = 0.4f;
 
@@ -57,10 +59,14 @@ namespace RoomRacer.Online
         bool becomesServer;
         bool isLeaving;
         bool saidGoodbye;
+        bool hadRoom;
+        int leftSeat = -1;
         int seatBefore;
         int sheetVersion;
         float heardAt;
         float triedSince;
+        DateTime updatedAt = DateTime.UtcNow;
+        bool sleptTooLong;
         float lostSince;
         float brokeAt;
         float reportAt;
@@ -71,6 +77,10 @@ namespace RoomRacer.Online
         SavedRoom saved;
         double savedAt;
         PadKind pad;
+
+        // Servers that couldn't be reached since the connection broke, and when that was. Only one that has said something since
+        // then is worth another try.
+        readonly Dictionary<ulong, float> triedInVain = new Dictionary<ulong, float>();
 
         public LinkState State { get; private set; }
 
@@ -197,7 +207,7 @@ namespace RoomRacer.Online
         {
             entry = on.entry;
             address = on.address;
-            port = on.card.gamePort;
+            port = on.GamePort;
             relay = on.relay;
             serverId = on.card.id;
             isSecure = entry != null && entry.isSecure;
@@ -248,7 +258,8 @@ namespace RoomRacer.Online
             Sheet = null;
             MySeat = -1;
             saved = null;
-            wantsToConnect = becomesServer = false;
+            wantsToConnect = becomesServer = hadRoom = false;
+            leftSeat = -1;
             finder.LookFor(0);
             finder.IsQuiet = false;
             foreach (CarTrail trail in trails) trail?.Clear();
@@ -319,6 +330,24 @@ namespace RoomRacer.Online
         {
             float time = Time.unscaledTime;
             clock.Tick(Time.unscaledDeltaTime);
+
+            // The server doesn't wait longer than this for a silent headset. After such a sleep the connection is over, although
+            // nothing here says so yet. The device's own clock can stand still in the meantime, but the time of day doesn't.
+            DateTime now = DateTime.UtcNow;
+            bool wokeUp = (now - updatedAt).TotalSeconds > Wire.BrokenAfter * 0.001 + 0.2;
+            updatedAt = now;
+            if (wokeUp)
+            {
+                // The time of this picture can still be from before the sleep.
+                sleptTooLong = true;
+                return;
+            }
+            if (sleptTooLong && State == LinkState.InRoom && server == null)
+            {
+                Log("slept too long for the connection");
+                BreakOff();
+            }
+            sleptTooLong = false;
             if (isLeaving)
             {
                 if (time < leaveBy) return;
@@ -336,7 +365,9 @@ namespace RoomRacer.Online
                 else if (place.Problem == Refusal.None) wire.StartPlayer(place.Way);
                 else OnNoPlace(place.Problem);
             }
-            if (!hasAsked && Desk.Here != null && Desk.Here.IsSpawned && (server != null || wire.IsConnected)) Ask();
+
+            // In the moment when a connection breaks, the old desk is still there for one more picture. It would never answer.
+            if (!hasAsked && wire.IsUp && Desk.Here != null && Desk.Here.IsSpawned && (server != null || wire.IsConnected)) Ask();
             if (link == null) FindLink();
             if (State == LinkState.InRoom) StayInRoom(time);
             else if (State == LinkState.ComingBack) ComeBack(time);
@@ -346,10 +377,15 @@ namespace RoomRacer.Online
         void OnNoPlace(Refusal why)
         {
             Log($"no way through the relay: {why}");
-            if (State == LinkState.Connecting) Fail(why);
+            if (State == LinkState.Connecting)
+            {
+                Fail(why);
+                return;
+            }
+            triedInVain[serverId] = Time.unscaledTime;
 
             // The relay has already forgotten that headset, so it is really gone.
-            else if (why == Refusal.NoSuchRoom) saidGoodbye = true;
+            if (why == Refusal.NoSuchRoom) saidGoodbye = true;
         }
 
         void Ask()
@@ -413,7 +449,9 @@ namespace RoomRacer.Online
             link.CarCorrected += OnCorrected;
             link.Saved += OnSaved;
             State = LinkState.InRoom;
-            saidGoodbye = false;
+            saidGoodbye = hadRoom = false;
+            if (server != null && leftSeat >= 0) server.Free(Sheet.id, leftSeat);
+            leftSeat = -1;
             heardAt = Time.unscaledTime;
             askTimeAt = 0f;
             finder.LookFor(0, Sheet.id);
@@ -434,6 +472,12 @@ namespace RoomRacer.Online
 
         void StayInRoom(float time)
         {
+            if (server != null && !wire.IsUp)
+            {
+                // This headset is the server, and its own way out is gone.
+                OnBroke(Refusal.None);
+                return;
+            }
             if (link == null || !link.IsSpawned)
             {
                 // The server took the room away, but the connection is fine.
@@ -457,16 +501,18 @@ namespace RoomRacer.Online
         // Both see the other one here, and both come to the same answer. One of them closes, and goes where the others are.
         void YieldToOther()
         {
-            var mine = new RoomCard(server.House.Find(Sheet.id));
+            RoomCard mine = server.CardOf(server.House.Find(Sheet.id));
             foreach (FoundServer other in finder.Found())
             {
-                int at = other.card.id == server.Id || !other.IsFresh ? -1 : other.card.rooms.FindIndex(one => one.id == Sheet.id);
+                // A headset that is gone can still be in a list. Only one that said something since this server opened is there.
+                int at = other.card.id == server.Id || !other.IsFresh || other.AgeOfProof > server.Age ? -1 : other.card.rooms.FindIndex(one => one.id == Sheet.id);
                 if (at < 0) continue;
                 RoomCard theirs = other.card.rooms[at];
                 if (mine.IsRightBefore(theirs) || !theirs.IsRightBefore(mine) && other.card.id > server.Id) continue;
                 server.Close();
                 StopServer();
-                BreakOff();
+                BreakOff(false);
+                letter.saved = null;
                 GoTo(other);
                 return;
             }
@@ -487,17 +533,29 @@ namespace RoomRacer.Online
             {
                 saidGoodbye = true;
                 finder.Forget(serverId);
+
+                // The player whose headset it was leaves on purpose, so nobody has to wait for that car.
+                leftSeat = saved != null ? saved.hostSeat : -1;
             }
             if (State == LinkState.InRoom) BreakOff();
             else if (State == LinkState.Connecting) Fail(why);
-            else hasAsked = false;
+            else
+            {
+                hasAsked = false;
+                triedInVain[serverId] = Time.unscaledTime;
+            }
         }
 
-        void BreakOff()
+        void BreakOff(bool triesAgain = true)
         {
             Unlink();
+            triedInVain.Clear();
+
+            // The list in the cloud goes on showing a headset for a while after it is gone.
+            if (ServerKind == ServerKind.Relay) triedInVain[serverId] = Time.unscaledTime;
+            if (server != null) KeepOwnRoom();
             State = LinkState.ComingBack;
-            lostSince = heardAt;
+            lostSince = hadRoom ? Time.unscaledTime : heardAt;
             brokeAt = Time.unscaledTime;
             triedNext = 0;
             hasAsked = false;
@@ -508,8 +566,27 @@ namespace RoomRacer.Online
             triedSince = Time.unscaledTime;
 
             // A server that said goodbye isn't there any more.
-            wantsToConnect = server == null && !saidGoodbye;
+            wantsToConnect = triesAgain && !hadRoom && !saidGoodbye;
             if (wantsToConnect) place = AskRelay(false);
+        }
+
+        // Nobody knows better than its server how things stand in the room. So this headset goes on with it as soon as there is
+        // a way out again. But the others may have gone on without it in the meantime, and then it goes to them.
+        void KeepOwnRoom()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            Room mine = server.House.Find(letter.room);
+            if (mine != null)
+            {
+                saved ??= new SavedRoom();
+                saved.room = mine.Save(RoomHouse.TimeIn(mine, now));
+                savedAt = now;
+            }
+
+            // Its own old server may still be in a list, but that one is over.
+            triedInVain[server.Id] = float.PositiveInfinity;
+            StopServer();
+            hadRoom = true;
         }
 
         // First the same server, because mostly it was only the Wi-Fi. Then whoever has the room now. And if nobody has
@@ -525,31 +602,38 @@ namespace RoomRacer.Online
             if (wantsToConnect || becomesServer || server != null) return;
             bool isTrying = !wire.IsFree;
             bool isRelay = ServerKind == ServerKind.Relay;
-            float patience = saidGoodbye ? 0f : isRelay ? SameHeadsetFirst : SameServerFirst;
+            if (isTrying && time - triedSince > (isRelay ? LongestTryThroughRelay : LongestTry))
+            {
+                // Connected, but nobody answers. It has to begin again.
+                Log("tried for too long");
+                triedInVain[serverId] = triedSince = time;
+                wire.Stop();
+                return;
+            }
+            float patience = hadRoom ? OthersFirst : saidGoodbye ? 0f : isRelay ? SameHeadsetFirst : SameServerFirst;
             if (isRelay) gone = time - brokeAt;
-            FoundServer other = finder.FindRoom(0, letter.room, out _, true);
-            bool isTheSame = other != null && (isRelay ? other.relay == relay : other.address == address && other.card.gamePort == port);
-
-            // The list in the cloud goes on showing a headset for a while after it is gone. Only trying to get there tells.
-            if (isRelay && isTheSame && gone > patience) other = null;
+            FoundServer other = finder.FindRoom(0, letter.room, out _, true, one => !triedInVain.TryGetValue(one.card.id, out float since) || one.AgeOfProof < time - since);
+            bool isTheSame = other != null && (isRelay ? other.relay == relay : other.address == address && other.GamePort == port);
             if (other != null)
             {
-                // Somebody has the room, so nobody else may go on with it.
-                if (time - triedSince > 1f && !(isTrying && isTheSame)) GoTo(other);
+                // Somebody has the room, so nobody else may go on with it, and nobody needs the copy.
+                if (time - triedSince <= 1f || isTrying && isTheSame) return;
+                letter.saved = null;
+                GoTo(other);
                 return;
             }
             if (gone > patience && saved != null && !wire.IsConnected)
             {
                 if (ServerKind != ServerKind.Internet)
                 {
-                    if (gone < patience + NextInLineAfter * PlaceInLine() || time < serverAgainAt) return;
+                    if (gone < patience + (isRelay ? NextInLineThroughRelay : NextInLineAfter) * (hadRoom ? 0 : PlaceInLine()) || time < serverAgainAt) return;
                     BecomeServer(saved.room, (float)(Time.realtimeSinceStartupAsDouble - savedAt));
                     return;
                 }
-                bool isSilent = !finder.Found().Exists(one => one.address == address && one.card.gamePort == port && one.Age < Finder.Fresh);
+                bool isSilent = !finder.Found().Exists(one => one.address == address && one.GamePort == port && one.Age < Finder.Fresh);
                 if ((saidGoodbye || isSilent) && (!isTrying || time - triedSince > 1.2f) && GoToNextServer()) return;
             }
-            if (!isTrying && time - triedSince > 1.5f) Connect();
+            if (!isTrying && !hadRoom && time - triedSince > 1.5f) Connect();
         }
 
         // 0 goes on right away, 1 waits a bit for 0, and so on. The player whose headset was the server is not in line.
@@ -614,6 +698,8 @@ namespace RoomRacer.Online
 
         // ---- what the player does
 
+        bool CanTalk => State == LinkState.InRoom && link != null && link.IsSpawned && wire.IsUp;
+
         /// <summary>Where another player's car is in this frame. False if there is nothing to show.</summary>
         public bool ShowCar(int seat, out CarReport car)
         {
@@ -628,7 +714,7 @@ namespace RoomRacer.Online
         /// <summary>Call this every frame with this player's own car. It sends as often as needed.</summary>
         public void Report(CarReport car)
         {
-            if (State != LinkState.InRoom || !clock.IsSet || Time.unscaledTime < reportAt) return;
+            if (!CanTalk || !clock.IsSet || Time.unscaledTime < reportAt) return;
             reportAt = Mathf.Max(reportAt + ReportEvery, Time.unscaledTime);
             car.time = RoomTime;
             link.CarRpc(new CarPacket { car = new PackedCar(car) });
@@ -636,12 +722,12 @@ namespace RoomRacer.Online
 
         public void SetReady(bool isReady)
         {
-            if (State == LinkState.InRoom) link.ReadyRpc(isReady);
+            if (CanTalk) link.ReadyRpc(isReady);
         }
 
         public void SetPlan(RoomPlan plan)
         {
-            if (State != LinkState.InRoom) return;
+            if (!CanTalk) return;
             var to = new ByteWriter();
             plan.Write(to);
             link.PlanRpc(to.ToArray());
@@ -649,17 +735,17 @@ namespace RoomRacer.Online
 
         public void StartNow()
         {
-            if (State == LinkState.InRoom) link.StartNowRpc();
+            if (CanTalk) link.StartNowRpc();
         }
 
         public void SetOnStartLine(bool isSet)
         {
-            if (State == LinkState.InRoom) link.OnStartLineRpc(isSet);
+            if (CanTalk) link.OnStartLineRpc(isSet);
         }
 
         public void CatchSpark(int spark)
         {
-            if (State == LinkState.InRoom) link.CatchRpc((ushort)spark);
+            if (CanTalk) link.CatchRpc((ushort)spark);
         }
 
         public PadKind Pad
@@ -669,7 +755,7 @@ namespace RoomRacer.Online
             {
                 if (pad == value) return;
                 pad = value;
-                if (State == LinkState.InRoom) link.PadRpc((byte)value);
+                if (CanTalk) link.PadRpc((byte)value);
             }
         }
     }

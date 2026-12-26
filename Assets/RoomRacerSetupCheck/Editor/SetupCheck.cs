@@ -46,7 +46,7 @@ namespace RoomRacer.SetupCheck
             RoomRacer.Show.RunScenario = file => Scenario.Run(file);
         }
 
-        static void Note(string file, string text) => File.AppendAllText(Out + file, $"{DateTime.Now:HH:mm:ss} {text}\n");
+        internal static void Note(string file, string text) => File.AppendAllText(Out + file, $"{DateTime.Now:HH:mm:ss} {text}\n");
 
         [MenuItem(Menu + "1 Make Quest Scene")]
         static void MakeScene()
@@ -91,7 +91,7 @@ namespace RoomRacer.SetupCheck
             try
             {
                 await OVRProjectSetup.FixAllAsync(BuildTargetGroup.Android);
-                EditorSceneManager.SaveOpenScenes();
+                SaveScenes();
                 AssetDatabase.SaveAssets();
                 Note("rules.txt", "fixed");
             }
@@ -137,15 +137,26 @@ namespace RoomRacer.SetupCheck
             }
             public void RunFinished(ITestResultAdaptor result)
             {
-                testingUntil = 0.0;
+                // The runner still has to put the scene back that was open before.
+                testingUntil = EditorApplication.timeSinceStartup + 4.0;
                 Note("tests.txt", $"finished: {result.PassCount} passed, {result.FailCount} failed, {result.SkipCount} skipped");
+            }
+        }
+
+        // For a scene without a name, Unity would open a window and wait for a person.
+        static void SaveScenes()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                if (scene.isDirty && !string.IsNullOrEmpty(scene.path)) EditorSceneManager.SaveScene(scene);
             }
         }
 
         [MenuItem(Menu + "4 Play")]
         static void Play()
         {
-            EditorSceneManager.SaveOpenScenes();
+            SaveScenes();
             EditorSceneManager.OpenScene(QuestScene);
             SessionState.SetBool(Playing, true);
             SessionState.SetInt(Playing + "Step", 0);
@@ -277,14 +288,20 @@ namespace RoomRacer.SetupCheck
         }
 
         static bool justBuild;
+        const string OwnKeyForTries = "RoomRacer.SetupCheck.OwnKeyForTries";
 
         [MenuItem(Menu + "5 Build APK")]
         static void Build()
         {
-            EditorSceneManager.SaveOpenScenes();
+            SaveScenes();
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory("Builds");
             Note("build.txt", "started");
+            // Android turns a new version with another key away. So a try has the same key as the version that is on the headset: Unity's
+            // test key, or the user's own one as soon as the version from Meta's store is there.
+            bool ownKey = PlayerSettings.Android.useCustomKeystore;
+            PlayerSettings.Android.useCustomKeystore = ownKey && EditorPrefs.GetBool(OwnKeyForTries, false);
+            Note("build.txt", "key: " + (PlayerSettings.Android.useCustomKeystore ? "the user's own" : "Unity's test key"));
             try
             {
                 BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -306,7 +323,14 @@ namespace RoomRacer.SetupCheck
                 }
             }
             catch (Exception e) { Note("build.txt", "FAILED " + e); }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore = ownKey;
+                AssetDatabase.SaveAssets();
+            }
         }
+
+        static System.Reflection.MethodInfo StoreVersion(string method) => Type.GetType("RoomRacer.StoreVersion, RoomRacer.Editor").GetMethod(method);
 
         // Runs one step when its name is written to this file, so nobody has to give up the mouse for it.
         const string CommandFile = "Logs/RoomRacer/command.txt";
@@ -335,11 +359,30 @@ namespace RoomRacer.SetupCheck
                 if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
                 return;
             }
-            if (command == "wait" && EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (command == "wait" && (EditorApplication.isPlayingOrWillChangePlaymode || Scenario.IsRunning)) return;
+            // A build stops nothing that is still running. It waits for that.
+            if ((command.StartsWith("build") || command.StartsWith("target ") || command.StartsWith("server ") || command.StartsWith("store ")) && EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (all.Length > 1) File.WriteAllLines(CommandFile, all.Skip(1));
             else File.Delete(CommandFile);
             if (command == "") return;
             Note("commands.txt", command + " starts");
+            if (command.StartsWith("product ")) { PlayerSettings.productName = command.Substring(8).Trim(); AssetDatabase.SaveAssets(); Note("commands.txt", $"the game is called {PlayerSettings.productName} now"); return; }
+            if (command.StartsWith("company ")) { PlayerSettings.companyName = command.Substring(8).Trim(); AssetDatabase.SaveAssets(); Note("commands.txt", $"made by {PlayerSettings.companyName}"); return; }
+            if (command.StartsWith("version ")) { PlayerSettings.bundleVersion = command.Substring(8).Trim(); AssetDatabase.SaveAssets(); Note("commands.txt", $"version {PlayerSettings.bundleVersion}"); return; }
+            if (command.StartsWith("app id "))
+            {
+                // The number of the game in Meta's store. It is no secret: every copy of the game carries it.
+                Oculus.Platform.PlatformSettings.MobileAppID = command.Substring(7).Trim();
+                EditorUtility.SetDirty(Oculus.Platform.PlatformSettings.Instance);
+                AssetDatabase.SaveAssets();
+                Note("commands.txt", $"{command} done, {AssetDatabase.GetAssetPath(Oculus.Platform.PlatformSettings.Instance)}");
+                return;
+            }
+            if (command.StartsWith("pause ") && double.TryParse(command.Substring(6), out double rest))
+            {
+                nextLook = EditorApplication.timeSinceStartup + rest;
+                return;
+            }
             switch (command)
             {
                 case "refresh": AssetDatabase.Refresh(); break;
@@ -354,16 +397,73 @@ namespace RoomRacer.SetupCheck
                 case "perf": Note("headset.txt", "perf\n" + Tail(Adb("logcat -d -v time -s VrApi:I"), 12)); break;
                 case "auto story": case "auto free": case "auto off": Auto(command.Substring(5)); break;
                 case "hands": AddHands(); break;
-                case "show hold quest": case "show story": case "show story again": case "show story quest": case "show free": case "show forget": case "show together": case "show together host": case "show together bad": case "show together quest": case "show together relay": case "show pads": case "show road": StartShow(command.Substring(5)); break;
+                case "show hold quest": case "show story": case "show story again": case "show story quest": case "show free": case "show forget": case "show together": case "show together host": case "show together bad": case "show together quest": case "show together relay": case "show pads": case "show one quest": case "show road": case "show away": case "show away quest": case "show stuck": StartShow(command.Substring(5)); break;
                 case "tests": Tests(); break;
                 case "wait": break;
+                case "store check": Note("commands.txt", "still missing for the store: " + string.Join(" | ", (IEnumerable<string>)StoreVersion("Missing").Invoke(null, null))); break;
+                case "store make":
+                    // The real one. The owner of the game made the key and typed its passwords into Unity.
+                    var missing = (List<string>)StoreVersion("Missing").Invoke(null, null);
+                    if (missing.Count > 0)
+                    {
+                        Note("commands.txt", "store make: not yet, " + string.Join(" | ", missing));
+                        break;
+                    }
+                    var why = new object[1];
+                    var real = (string)StoreVersion("Make").Invoke(null, why);
+                    Note("commands.txt", real == null ? "store make: FAILED, " + why[0] : $"store make: {real}, {new FileInfo(real).Length} bytes, number {PlayerSettings.Android.bundleVersionCode}");
+                    break;
+                case "traffic":
+                    // How much the game sent and got, by the headset's own count. Only the game's own lines are kept.
+                    string id = Adb("shell pm list packages -U com.roomracer.mrracing").Split(':').Last().Trim();
+                    bool isGame = false;
+                    string[] own = Adb("shell \"dumpsys netstats detail\"").Split('\n').Where(line =>
+                    {
+                        if (line.Contains("ident=")) isGame = line.Contains(" uid=" + id + " ");
+                        return isGame;
+                    }).ToArray();
+                    File.WriteAllText(Out + "traffic.txt", $"{DateTime.Now:HH:mm:ss} uid {id}\n" + string.Join("\n", own));
+                    break;
+                case "store trial":
+                    // The same steps as for the store, only for trying out.
+                    // It moves out of the way, so nobody uploads this one, and the number stays free.
+                    var answer = new object[1];
+                    int numberBefore = PlayerSettings.Android.bundleVersionCode;
+                    var made = (string)StoreVersion("Make").Invoke(null, answer);
+                    PlayerSettings.Android.bundleVersionCode = numberBefore;
+                    AssetDatabase.SaveAssets();
+                    if (made != null)
+                    {
+                        if (File.Exists(Out + "store_trial.apk")) File.Delete(Out + "store_trial.apk");
+                        File.Move(made, Out + "store_trial.apk");
+                    }
+                    Note("commands.txt", $"store trial: {made} {answer[0]}");
+                    break;
+                case "only quest 3":
+                    OVRProjectConfig config = OVRProjectConfig.CachedProjectConfig;
+                    config.targetDeviceTypes = new List<OVRProjectConfig.DeviceType> { OVRProjectConfig.DeviceType.Quest3, OVRProjectConfig.DeviceType.Quest3S };
+                    OVRProjectConfig.CommitProjectConfig(config);
+                    if (OVRManifestPreprocessor.DoesAndroidManifestExist()) OVRManifestPreprocessor.GenerateOrUpdateAndroidManifest(silentMode: true);
+                    AssetDatabase.SaveAssets();
+                    Note("commands.txt", "for " + string.Join(", ", config.targetDeviceTypes));
+                    break;
                 case "build": Build(); break;
                 case "build only": justBuild = true; try { Build(); } finally { justBuild = false; } break;
                 case "devices": FindHeadset(); break;
+                case "photos": HeadsetCamera.Fetch(); break;
+                case "tries with own key": EditorPrefs.SetBool(OwnKeyForTries, true); break;
+                case "tries with test key": EditorPrefs.SetBool(OwnKeyForTries, false); break;
+                case "where":
+                    // Only about this game: for whom it is installed, from where, and whether it runs.
+                    Note("headset.txt", "where\ncurrent user " + Adb("shell am get-current-user").Trim() + "\n" + Adb("shell \"dumpsys package com.roomracer.mrracing | grep -E 'User [0-9]+:|versionCode|installerPackageName|initiatingPackage|lastUpdateTime|firstInstallTime|enabled='\"")
+                        + "running as: " + Adb("shell pidof com.roomracer.mrracing") + "worn: " + Worn());
+                    break;
                 case "network": NetworkCheck.Run(Adb); break;
                 case "sources": PackSources(); break;
                 case "sound": File.WriteAllText(Out + "sound.txt", "allowed: " + Adb("shell appops get com.roomracer.mrracing") + "\nall that may not play: " + Adb("shell appops query-op PLAY_AUDIO ignore") + "\n" + Adb("shell dumpsys audio") + "\n=====\n" + Adb("shell dumpsys media.audio_flinger")); break;
                 case "install": Install(); break;
+                case "guests away": Scenario.SendGuestsAway(); break;
+                case "guests copy": Scenario.CopyForGuests(); break;
                 case "install later": SessionState.SetBool(InstallsLater, true); break;
                 case "start": StartApp(); break;
                 case "log": ReadLog(); break;
@@ -376,7 +476,12 @@ namespace RoomRacer.SetupCheck
                 case "demo off": Note("headset.txt", "demo off\n" + Adb("shell rm " + Files + "demo.txt")); break;
                 case "stop": Note("headset.txt", "stop\n" + Adb("shell am force-stop com.roomracer.mrracing")); break;
                 default:
-                    if (Delivery.Run(command)) break;
+                    if (command.StartsWith("show ") && command.Contains("film"))
+                    {
+                        StartShow(command.Substring(5));
+                        break;
+                    }
+                    if (HeadsetCamera.Run(command) || Delivery.Run(command)) break;
                     Note("commands.txt", "unknown");
                     return;
             }
@@ -414,7 +519,7 @@ namespace RoomRacer.SetupCheck
         // The menu item Room Racer > Add Hands, in both scenes.
         static void AddHands()
         {
-            EditorSceneManager.SaveOpenScenes();
+            SaveScenes();
             foreach (string path in new[] { "Assets/RoomRacer/Scenes/TrackTestRoom.unity", QuestScene })
             {
                 Scene scene = EditorSceneManager.OpenScene(path);
@@ -428,14 +533,23 @@ namespace RoomRacer.SetupCheck
 
         static void StartShow(string what)
         {
-            EditorSceneManager.SaveOpenScenes();
+            SaveScenes();
             EditorSceneManager.OpenScene(what.Contains("quest") ? QuestScene : "Assets/RoomRacer/Scenes/TrackTestRoom.unity");
             File.WriteAllText(Out + "show.txt", what);
             Directory.CreateDirectory(Out + "show");
             foreach (string old in Directory.GetFiles(Out + "show")) File.Delete(old);
             Application.runInBackground = true;
+
+            // Nobody asked for music while it plays by itself.
+            EditorUtility.audioMasterMute = true;
             EditorApplication.EnterPlaymode();
         }
+
+        [InitializeOnLoadMethod]
+        static void SoundComesBack() => EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.EnteredEditMode) EditorUtility.audioMasterMute = false;
+        };
 
         static void ShootView(string name)
         {
@@ -470,27 +584,91 @@ namespace RoomRacer.SetupCheck
             Note("headset.txt", "auto " + what + "\n" + Adb("push \"" + Path.GetFullPath(Out + "demo.txt") + "\" " + Files + "demo.txt"));
         }
 
-        // Makes the toy car again and puts it in both scenes.
+        // Makes the car of the game again. Both scenes use its prefab, so they get it by themselves. Then it takes pictures.
         static void MakeCar()
         {
             try
             {
+                const string Model = "Assets/RoomRacer/Car/Model/Bawandar.fbx";
+                // Fresh materials, so new colours in the model arrive.
+                foreach (string file in Directory.GetFiles("Assets/RoomRacer/Materials/Car", "Bawandar_*.mat")) AssetDatabase.DeleteAsset(file.Replace('\\', '/'));
+                AssetDatabase.ImportAsset(Model, ImportAssetOptions.ForceUpdate);
                 Type maker = Type.GetType("RoomRacer.CarMaker, RoomRacer.Editor");
-                var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public;
-                var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/delorean_alpha5_L0/delorean_alpha5_L0.fbx");
-                maker.GetMethod("MakeFrom", flags).Invoke(null, new object[] { model });
-                foreach (string path in new[] { QuestScene, "Assets/RoomRacer/Scenes/TrackTestRoom.unity" })
+                object made = maker.GetMethod("MakeOwn", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public).Invoke(null, null);
+                AssetDatabase.SaveAssets();
+                Note("commands.txt", "car made: " + made);
+                foreach (UnityEngine.Object one in AssetDatabase.LoadAllAssetsAtPath(Model))
+                    if (one is Material inside)
+                    {
+                        var mine = AssetDatabase.LoadAssetAtPath<Material>($"Assets/RoomRacer/Materials/Car/{inside.name}.mat");
+                        Note("commands.txt", $"   {inside.name}: in the model {inside.GetColor("_BaseColor")}, on the car {(mine == null ? "nothing" : mine.GetColor("_BaseColor").ToString())}, {inside.shader.name}");
+                    }
+                foreach (string path in new[] { "Assets/RoomRacer/Scenes/TrackTestRoom.unity", QuestScene })
                 {
                     Scene scene = EditorSceneManager.OpenScene(path);
+                    GameObject racer = scene.GetRootGameObjects().FirstOrDefault(root => root.name == "Racer");
+                    int broken = 0;
                     foreach (GameObject root in scene.GetRootGameObjects())
-                        if (root.name == "Racer") UnityEngine.Object.DestroyImmediate(root);
-                    maker.GetMethod("AddToScene", flags).Invoke(null, null);
+                        foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
+                        {
+                            if (script == null) { broken++; continue; }
+                            SerializedProperty one = new SerializedObject(script).GetIterator();
+                            while (one.NextVisible(true))
+                                if (one.propertyType == SerializedPropertyType.ObjectReference && one.objectReferenceValue == null && one.objectReferenceInstanceIDValue != 0)
+                                {
+                                    broken++;
+                                    Note("commands.txt", $"lost: {script.GetType().Name}.{one.propertyPath} on {script.name}");
+                                }
+                        }
+                    Renderer[] parts = racer.GetComponentsInChildren<Renderer>(true);
+                    Note("commands.txt", $"{path}: {parts.Length} parts, {parts.Sum(part => part.sharedMaterials.Length)} draws, {broken} lost, materials {string.Join(", ", parts.SelectMany(part => part.sharedMaterials).Where(m => m != null).Select(m => m.name).Distinct())}");
+                    EditorSceneManager.MarkSceneDirty(scene);
                     EditorSceneManager.SaveScene(scene);
-                    DescribeScene();
+                    if (path != QuestScene) ShootCar(racer);
                 }
-                Note("commands.txt", "car made");
             }
             catch (Exception e) { Note("commands.txt", "FAILED " + e); }
+        }
+
+        // The car as it looks in the light of the test room.
+        static void ShootCar(GameObject racer)
+        {
+            Directory.CreateDirectory(Out + "car");
+            var copy = (GameObject)PrefabUtility.InstantiatePrefab(PrefabUtility.GetCorrespondingObjectFromSource(racer));
+            copy.transform.position = new Vector3(0f, 30f, 0f);
+            foreach (Transform part in copy.GetComponentsInChildren<Transform>(true)) part.gameObject.SetActive(true);
+            foreach (Transform part in copy.GetComponentsInChildren<Transform>(true)) if (part.name.StartsWith("number_") && part.name != "number_1") part.gameObject.SetActive(false);
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, 29.95f, 0f);
+            floor.transform.localScale = new Vector3(3f, 0.1f, 3f);
+            var eye = new GameObject("Eye", typeof(Camera)).GetComponent<Camera>();
+            eye.clearFlags = CameraClearFlags.SolidColor;
+            eye.backgroundColor = new Color(0.2f, 0.22f, 0.3f);
+            eye.fieldOfView = 30f;
+            eye.nearClipPlane = 0.02f;
+            var places = new Dictionary<string, Vector3> { { "front", new Vector3(0.62f, 0.38f, 0.78f) }, { "back", new Vector3(-0.55f, 0.45f, -0.8f) }, { "player", new Vector3(0.1f, 1.2f, -1.3f) }, { "side", new Vector3(1.05f, 0.12f, 0f) } };
+            foreach (KeyValuePair<string, Vector3> place in places)
+            {
+                eye.transform.position = copy.transform.position + place.Value;
+                eye.transform.LookAt(copy.transform.position + Vector3.up * 0.045f);
+                var target = new RenderTexture(1280, 800, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+                eye.targetTexture = target;
+                eye.Render();
+                RenderTexture before = RenderTexture.active;
+                RenderTexture.active = target;
+                var picture = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                picture.Apply();
+                RenderTexture.active = before;
+                eye.targetTexture = null;
+                File.WriteAllBytes(Out + "car/" + place.Key + ".png", picture.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(picture);
+                target.Release();
+            }
+            UnityEngine.Object.DestroyImmediate(eye.gameObject);
+            UnityEngine.Object.DestroyImmediate(floor);
+            UnityEngine.Object.DestroyImmediate(copy);
+            Note("commands.txt", "car pictures");
         }
 
         // Which window gets the button presses, and what the headset thinks is connected.
@@ -545,10 +723,26 @@ namespace RoomRacer.SetupCheck
         [MenuItem(Menu + "7 Install On Headset")]
         static void Install()
         {
-            string running = Adb("shell pidof com.roomracer.mrracing").Trim();
-            if (int.TryParse(running, out int _)) Note("headset.txt", "The game is open on the headset, so nothing is installed.");
+            if (IsPlayed()) Note("headset.txt", "Somebody plays on the headset, so nothing is installed.");
             else Note("headset.txt", "install\n" + Adb("install -r \"" + Path.GetFullPath("Builds/MR_Racing.apk") + "\""));
         }
+
+        // The headset is at the cable, awake, and allows this computer to talk to it.
+        internal static bool IsThere() => Adb("devices").Contains("\tdevice");
+
+        // The game can be open while nobody plays. The headset knows whether it is worn. Where it doesn't say so, the game's own notes tell it.
+        internal static bool IsPlayed()
+        {
+            if (!int.TryParse(Adb("shell pidof com.roomracer.mrracing").Trim(), out int _)) return false;
+            string worn = Worn();
+            if (worn.Contains("HEADSET_MOUNTED")) return true;
+            if (worn.Contains("State:")) return false;
+            string last = Adb("shell tail -c 60000 /sdcard/Android/data/com.roomracer.mrracing/files/report.txt");
+            int waits = last.LastIndexOf("paused True", StringComparison.Ordinal);
+            return waits < 0 || last.IndexOf("paused False", waits, StringComparison.Ordinal) >= 0;
+        }
+
+        static string Worn() => Adb("shell \"dumpsys vrpowermanager | grep -E 'State:|proximity state' | head -4\"");
 
         // Puts the new version on the headset as soon as nobody plays any more.
         const string InstallsLater = "RoomRacer.InstallsLater";
@@ -562,7 +756,7 @@ namespace RoomRacer.SetupCheck
             {
                 if (EditorApplication.timeSinceStartup < nextInstallTry || EditorApplication.isCompiling || !SessionState.GetBool(InstallsLater, false)) return;
                 nextInstallTry = EditorApplication.timeSinceStartup + 6.0;
-                if (int.TryParse(Adb("shell pidof com.roomracer.mrracing").Trim(), out int _)) return;
+                if (!IsThere() || IsPlayed()) return;
                 SessionState.SetBool(InstallsLater, false);
                 Install();
             };
@@ -588,7 +782,7 @@ namespace RoomRacer.SetupCheck
             return File.Exists(tool) ? tool : Path.Combine(EditorPrefs.GetString("AndroidSdkRoot"), "platform-tools/adb.exe");
         }
 
-        static string Adb(string arguments)
+        internal static string Adb(string arguments)
         {
             string tool = AdbTool();
             if (!File.Exists(tool)) return "no adb at " + tool;

@@ -25,6 +25,7 @@ namespace RoomRacer.Online
                 case PadKind.PlayStation: return "[pad] PlayStation";
                 case PadKind.Nintendo: return "[pad] Nintendo";
                 case PadKind.Other: return "[pad] Gamepad";
+                case PadKind.Joystick: return "[stick] Joystick";
                 case PadKind.QuestControllers: return "[quest] Quest";
                 case PadKind.Keyboard: return "[keys] Keyboard";
                 case PadKind.Robot: return "[robot] Robot";
@@ -41,7 +42,7 @@ namespace RoomRacer.Online
             {
                 case Refusal.OtherVersion: return ("Update needed", "This room uses another version of the game. Everybody needs the newest one.");
                 case Refusal.NoSuchRoom: return wasIn ? ("The room is closed", "Everybody has left. Open a new one, or join another.") : ("That room is gone", "It closed a moment ago. Try another one, or open your own.");
-                case Refusal.RoomIsFull: return ("The room is full", "Eight cars are already there. Try another room, or open your own.");
+                case Refusal.RoomIsFull: return ("The room is full", "Four cars are already there. Try another room, or open your own.");
                 case Refusal.ServerIsFull: return ("The server is full", "Too many players right now. Try again in a moment.");
                 case Refusal.TooManyTries: return ("Slow down", "Too many codes were wrong. Wait a moment, and then try again.");
                 case Refusal.PlayingSomewhereElse: return ("You are already playing", "You went into this room again from somewhere else, so this one stopped.");

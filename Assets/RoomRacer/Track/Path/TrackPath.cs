@@ -170,6 +170,43 @@ namespace RoomRacer
             return found;
         }
 
+        /// <summary>
+        /// Where cars can wait best for a start: level, straight and wide. They stand up to so many metres behind it, and need a road
+        /// of this width.
+        /// </summary>
+        public float BestStart(float behind, float width = 0f)
+        {
+            const float Step = 0.1f;
+            float best = 0f;
+            float least = float.PositiveInfinity;
+            for (float place = 0f; place < Length; place += Step)
+            {
+                float trouble = TroubleAt(place, behind, width);
+                if (trouble >= least) continue;
+                least = trouble;
+                best = place;
+            }
+            return best;
+        }
+
+        /// <summary>How badly cars wait behind this place. 0 where the road is level, straight and wide enough.</summary>
+        public float TroubleAt(float place, float behind, float width = 0f)
+        {
+            // As bad as each other: a slope of ten degrees, a bend with a radius of half a metre, and ten centimetres too little on each side.
+            const float PerDegree = 0.1f;
+            const float PerBend = 0.5f;
+            const float PerMetre = 10f;
+            const float Step = 0.1f;
+            const float Ahead = 0.3f;
+            float worst = 0f;
+            for (float at = -behind; at <= Ahead; at += Step)
+            {
+                TrackSample road = Evaluate(place + at);
+                worst = Mathf.Max(worst, Vector3.Angle(road.up, Vector3.up) * PerDegree + Mathf.Abs(road.bend) * PerBend + Mathf.Max(0f, width * 0.5f - road.half) * PerMetre);
+            }
+            return worst;
+        }
+
         void MatchSegmentCount(int count)
         {
             while (segments.Count < count) segments.Add(new Segment());

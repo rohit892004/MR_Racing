@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RoomRacer.Online
 {
     /// <summary>
-    /// Gives the body of a car another colour. Glass, tyres and lamps stay as they are. Dispose brings the old look back.
+    /// Gives a car the colour and the number of a player. Glass, tyres and lamps stay as they are. Dispose brings the old look back.
     /// </summary>
     public sealed class PaintJob : IDisposable
     {
@@ -16,9 +16,14 @@ namespace RoomRacer.Online
 
         readonly List<(Renderer part, Material[] before)> parts = new List<(Renderer, Material[])>();
         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();
+        readonly GameObject car;
+        readonly int numberBefore;
 
-        public PaintJob(GameObject car, Color color)
+        public PaintJob(GameObject car, int seat)
         {
+            this.car = car;
+            numberBefore = CarNumber.Show(car, seat + 1);
+            Color color = CarColors.Of(seat);
             Renderer[] all = car.GetComponentsInChildren<Renderer>(true);
             HashSet<Material> body = FindBody(all);
             foreach (Renderer part in all)
@@ -42,6 +47,7 @@ namespace RoomRacer.Online
             foreach ((Renderer part, Material[] before) in parts)
                 if (part != null) part.sharedMaterials = before;
             foreach (Material material in painted.Values) UnityEngine.Object.Destroy(material);
+            if (car != null && numberBefore > 0) CarNumber.Show(car, numberBefore);
             parts.Clear();
             painted.Clear();
         }

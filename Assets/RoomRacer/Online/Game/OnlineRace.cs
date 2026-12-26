@@ -63,6 +63,9 @@ namespace RoomRacer.Online
 
         RoomSheet Sheet => client.Sheet;
 
+        /// <summary>How many are in this race.</summary>
+        int Cars => Sheet.seats.FindAll(player => player.races).Count;
+
         /// <summary>Seconds since GO, below zero before it.</summary>
         double SinceGo => client.RoomTime - Sheet.startsAt;
 
@@ -77,12 +80,9 @@ namespace RoomRacer.Online
             lampsOn = 0;
             wasAhead = true;
             TrackPath path = stage.Builder.Path;
-            int cars = 0;
-            foreach (SeatSheet player in Sheet.seats)
-                if (player.races) cars++;
             Sheet.Find(seat, out SeatSheet me);
             float place = Run.PlaceOf(-StartGrid.Behind(me.grid));
-            stage.Racer.Home = new Vector2(place, StartGrid.Aside(me.grid, cars, path.Evaluate(place).half));
+            stage.Racer.Home = new Vector2(place, StartGrid.Aside(me.grid, Cars, path.Evaluate(place).half));
             stage.Racer.OffRoadLimit = OffRoadLimit;
             stage.Racer.Barrier = course.Gates[Run.NextGate].place;
             stage.Seat.Driver = Driver.Nobody;
@@ -105,9 +105,14 @@ namespace RoomRacer.Online
             stage.Arches.Show(course);
         }
 
+        // The start line comes first: many cars wait there, so it lies where the road is level, straight and wide. The big arch stands
+        // so many metres after it.
         void LayOut()
         {
-            course.LayOut(stage.Builder.Path);
+            TrackPath path = stage.Builder.Path;
+            float start = path.BestStart(StartGrid.Behind(Mathf.Max(Cars, 1) - 1) + 0.15f, StartGrid.WidthFor(Cars));
+            course.LayOut(path, start + Sheet.plan.metres);
+            if (course.Gates.Count > 0) stage.Builder.MarkStart(course.Gates[0].place);
             Run = new RoadRun(course, Sheet.plan.metres);
             Run.GatePassed += OnGatePassed;
             sparkSpots.Clear();
@@ -203,6 +208,7 @@ namespace RoomRacer.Online
             Run = null;
             IsHeldUp = false;
             stage.Arches.Hide();
+            stage.Builder.MarkStart(0f);
             stage.Sparks.Clear();
             stage.CarSign.Hide();
             stage.Music.Hurry(false);

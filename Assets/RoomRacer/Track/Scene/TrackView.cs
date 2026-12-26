@@ -15,6 +15,7 @@ namespace RoomRacer
 
         static readonly int ArrowSpacing = Shader.PropertyToID("_ArrowSpacing");
         static readonly int EdgeWidth = Shader.PropertyToID("_EdgeWidth");
+        static readonly int Start = Shader.PropertyToID("_RoomRacerStart");
 
         readonly TrackMeshBuilder builder = new TrackMeshBuilder();
         Mesh visible;
@@ -46,7 +47,12 @@ namespace RoomRacer
         {
             Destroy(visible);
             Destroy(solid);
+            Shader.SetGlobalFloat(Start, 0f);
         }
+
+        /// <summary>Puts the chequered line this many metres from the beginning of the road.</summary>
+        public void MarkStart(TrackPath path, float metres) =>
+            Shader.SetGlobalFloat(Start, metres * TrackMeshBuilder.Stretch(path, FromMaterial(ArrowSpacing)));
 
         /// <summary>Draws the path. Segments from <paramref name="previewFromSegment"/> on are shown faintly.</summary>
         public void Show(TrackPath path, int previewFromSegment = TrackMeshBuilder.NoPreview)

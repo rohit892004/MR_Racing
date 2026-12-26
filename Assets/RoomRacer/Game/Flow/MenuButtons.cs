@@ -14,6 +14,9 @@ namespace RoomRacer
         const float FirstRepeat = 0.45f;
         const float NextRepeats = 0.16f;
 
+        // After Meta's menu was open, the buttons rest for this long (seconds).
+        const float RestAfterBreak = 0.3f;
+
         readonly List<MenuInput> inputs = new List<MenuInput>();
         readonly Repeater down = new Repeater();
         readonly Repeater aside = new Repeater();
@@ -58,6 +61,11 @@ namespace RoomRacer
             GetComponents(inputs);
             Confirm = Back = Menu = PointPressed = false;
             Ray = null;
+            if (!Attention.IsHere)
+            {
+                Rest(RestAfterBreak);
+                return;
+            }
             float stick = 0f;
             float side = 0f;
             foreach (MenuInput input in inputs)

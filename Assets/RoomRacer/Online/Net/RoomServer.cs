@@ -39,12 +39,20 @@ namespace RoomRacer.Online
     /// and who has won. The same one runs in a headset, on a computer in the house and in a data center.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-10)]
     [AddComponentMenu("")]
     public sealed class RoomServer : MonoBehaviour, IRoomDesk
     {
         const float CarsEvery = 0.05f;
         const float SaveEvery = 1.5f;
         const float TellEvery = 0.5f;
+
+        // Every headset says something twice a second. One that is silent for this long doesn't count (seconds).
+        const double StillThere = 3.0;
+
+        // So long between two pictures means that this device slept. What came in meanwhile is old, and is read right after that.
+        const double SleptFor = 2.5;
+        const double OldPost = 0.5;
 
         // Older than this, a saved room is not worth going on with (seconds).
         const float OldestSaved = 120f;
@@ -69,6 +77,9 @@ namespace RoomRacer.Online
             public Seat seat;
             public int messages;
             public int tries;
+
+            /// <summary>When it said something the last time (this device's seconds).</summary>
+            public double heardAt;
         }
 
         readonly Dictionary<ulong, Device> devices = new Dictionary<ulong, Device>();
@@ -82,12 +93,18 @@ namespace RoomRacer.Online
         Finder watch;
         Desk desk;
         ulong id;
+        DateTime updatedAt = DateTime.UtcNow;
+        double awakeSince = double.NegativeInfinity;
         float carsAt;
         float tellAt;
         float countAt;
         bool isClosing;
+        readonly System.Diagnostics.Stopwatch open = System.Diagnostics.Stopwatch.StartNew();
 
         public ServerPlan Plan => plan;
+
+        /// <summary>Seconds since it opened.</summary>
+        public double Age => open.Elapsed.TotalSeconds;
         public RoomHouse House => house;
         public int DeviceCount => devices.Count;
         public ulong Id => id;
@@ -185,9 +202,12 @@ namespace RoomRacer.Online
             isClosing = true;
             finder?.Dispose();
             finder = null;
-            foreach (Open open in opens.Values) Save(open);
-            foreach (ulong device in new List<ulong>(devices.Keys))
-                if (device != NetworkManager.ServerClientId) wire.TurnAway(device, Refusal.ServerCloses);
+            if (wire.IsUp)
+            {
+                foreach (Open open in opens.Values) Save(open);
+                foreach (ulong device in new List<ulong>(devices.Keys))
+                    if (device != NetworkManager.ServerClientId) wire.TurnAway(device, Refusal.ServerCloses);
+            }
             Log("The server closes.");
         }
 
@@ -273,10 +293,18 @@ namespace RoomRacer.Online
             asking.open = open;
             asking.seat = seat;
             asking.tries = 0;
+            asking.heardAt = Clock;
             if (device != NetworkManager.ServerClientId && !open.link.NetworkObject.IsNetworkVisibleTo(device)) open.link.NetworkObject.NetworkShow(device);
             open.saveAt = Time.unscaledTime + 0.3f;
             Log($"{seat.sheet.Label} is in room {room.Sheet.code}, seat {seat.Number}.");
             return Refusal.None;
+        }
+
+        /// <summary>Nobody has to wait for the player of this seat any more.</summary>
+        public void Free(ulong id, int seat)
+        {
+            Room room = house.Find(id);
+            if (room != null) room.Free(seat, TimeIn(opens[room]));
         }
 
         // A room whose server is gone. The players bring it along.
@@ -351,6 +379,11 @@ namespace RoomRacer.Online
         void Update()
         {
             if (!wire.IsServer) return;
+
+            // The device's own clock can stand still while it sleeps. The time of day doesn't.
+            DateTime now = DateTime.UtcNow;
+            if ((now - updatedAt).TotalSeconds > SleptFor) awakeSince = Clock;
+            updatedAt = now;
             house.Tick(Clock);
             float time = Time.unscaledTime;
             bool sendsCars = time >= carsAt;
@@ -413,11 +446,28 @@ namespace RoomRacer.Online
             return homes.ToArray();
         }
 
+        /// <summary>
+        /// What the others are told about a room. Only players who say something count. After this headset slept, the others may
+        /// have gone on without it, and its connections don't show that yet.
+        /// </summary>
+        public RoomCard CardOf(Room room)
+        {
+            var card = new RoomCard(room);
+            card.players = 0;
+            double since = Math.Max(Clock - StillThere, awakeSince + OldPost);
+            foreach (Seat seat in room.Seats)
+            {
+                if (!seat.sheet.isConnected) continue;
+                if (seat.connection == NetworkManager.ServerClientId || devices.TryGetValue(seat.connection, out Device one) && one.heardAt > since) card.players++;
+            }
+            return card;
+        }
+
         void TellFinder()
         {
             if (isClosing || finder == null && plan.relay == null) return;
             var card = new ServerCard { id = id, kind = plan.kind, gamePort = plan.port, name = plan.name, load = (byte)(100 * house.Rooms.Count / Mathf.Max(plan.mostRooms, 1)) };
-            foreach (Room room in house.Rooms) card.rooms.Add(new RoomCard(room));
+            foreach (Room room in house.Rooms) card.rooms.Add(CardOf(room));
 
             // Rooms that wait for players come first, in case not all of them fit into the answer.
             card.rooms.Sort((a, b) => a.phase != b.phase ? a.phase.CompareTo(b.phase) : b.players.CompareTo(a.players));
@@ -467,6 +517,7 @@ namespace RoomRacer.Online
         bool Find(RoomLink link, ulong device, out Device found)
         {
             if (!devices.TryGetValue(device, out found) || found.open == null || found.open.link != link || found.seat == null) return false;
+            found.heardAt = Clock;
             return ++found.messages <= MostMessages;
         }
 

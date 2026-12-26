@@ -40,6 +40,7 @@ namespace RoomRacer
                 ("[A]", '\uE002'), ("[B]", '\uE001'), ("[X]", '\uE004'), ("[Y]", '\uE003'),
                 ("[RT]", '\uE029'), ("[LT]", '\uE02A'), ("[RB]", '\uE02D'), ("[LB]", '\uE02E'),
             },
+            [PadBrand.LeftQuest] = new[] { ("[A]", '\uE003'), ("[B]", '\uE004') },
         };
 
         const int MostKept = 600;
@@ -68,14 +69,14 @@ namespace RoomRacer
             return byCode.TryGetValue(code, out glyph);
         }
 
-        /// <summary>Puts the icons into a text. The buttons look like those of the gamepad that is in use.</summary>
+        /// <summary>Puts the icons into a text. The buttons look like those of the controller that is in use.</summary>
         public static string WithIcons(string text)
         {
             if (text.IndexOf('[') < 0) return text;
-            if (keptFor != Pad.Brand || kept.Count > MostKept)
+            if (keptFor != InHands.Brand || kept.Count > MostKept)
             {
                 kept.Clear();
-                keptFor = Pad.Brand;
+                keptFor = InHands.Brand;
             }
             if (kept.TryGetValue(text, out string known)) return known;
             string with = text;

@@ -7,6 +7,27 @@ namespace RoomRacer
     public sealed class KeyboardCarInput : CarInput
     {
         public override bool PutBackPressed => DesktopControls.PutBackPressed;
+        public override InputKind Kind => InputKind.Keyboard;
+        public override bool IsThere => DesktopControls.HasKeyboard;
+        public override string Name => "Keyboard";
+        public override bool IsUsed => DesktopControls.Arrows != Vector2.zero || DesktopControls.BoostHeld || DesktopControls.HandbrakeHeld || DesktopControls.PutBackPressed;
+
+        public override string Label(PadUse use)
+        {
+            switch (use)
+            {
+                case PadUse.Steer: return "Left and right";
+                case PadUse.Gas: return "Up";
+                case PadUse.Brake: return "Down";
+                case PadUse.Boost: return "Space";
+                case PadUse.Handbrake: return "Right Shift";
+                case PadUse.PutBack: return "R";
+                case PadUse.Choose: return "Enter";
+                case PadUse.Back: return "Esc";
+                case PadUse.Menu: return "Tab";
+                default: return "-";
+            }
+        }
 
         public override CarControls Controls
         {

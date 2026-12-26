@@ -42,6 +42,16 @@ namespace RoomRacer
             return true;
         }
 
+        /// <summary>Closes the loop without this ball, because it lies on another one. False when too few would be left.</summary>
+        public bool CloseWithout(int index)
+        {
+            if (IsClosed || points.Count <= PointsNeededToClose) return false;
+            points.RemoveAt(index);
+            IsClosed = true;
+            Changed?.Invoke();
+            return true;
+        }
+
         /// <summary>Opens a closed loop first; after that, removes the last point.</summary>
         public bool Undo()
         {

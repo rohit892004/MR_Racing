@@ -34,7 +34,7 @@ namespace RoomRacer.Online
     /// </summary>
     public sealed class Room
     {
-        public const int MostPlayers = 8;
+        public const int MostPlayers = 4;
 
         /// <summary>The cars wait this far behind the start line (metres).</summary>
         public const float BehindStart = 0.3f;
@@ -157,6 +157,13 @@ namespace RoomRacer.Online
             Remove(seat);
             ChooseLeader(now);
             Publish();
+        }
+
+        /// <summary>Frees the seat of somebody who isn't here and won't come back.</summary>
+        public void Free(int number, double now)
+        {
+            Seat gone = seats.Find(seat => seat.Number == number && !seat.sheet.isConnected);
+            if (gone != null) Leave(gone, now);
         }
 
         /// <summary>The connection broke. The seat stays free for this player for a while.</summary>

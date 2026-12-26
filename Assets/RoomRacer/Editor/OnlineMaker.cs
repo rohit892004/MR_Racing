@@ -126,8 +126,9 @@ namespace RoomRacer
                 // Some packages put files beside the program, and stumble over those of the last time.
                 if (Directory.Exists(home)) Directory.Delete(home, true);
             }
-            catch (IOException)
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
             {
+                // Windows keeps the files of a program that runs.
                 Debug.LogError($"The server in {Path.GetFullPath(home)} is still running. Close it and try again.");
                 return;
             }

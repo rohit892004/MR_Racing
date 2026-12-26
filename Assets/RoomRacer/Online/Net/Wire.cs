@@ -16,8 +16,8 @@ namespace RoomRacer.Online
     {
         const uint HelloSign = 0x31485252;
 
-        // A connection without any news for this long is broken (milliseconds).
-        const int BrokenAfter = 4000;
+        /// <summary>A connection without any news for this long is broken (milliseconds).</summary>
+        public const int BrokenAfter = 4000;
 
         NetworkManager manager;
         UnityTransport transport;
@@ -35,6 +35,9 @@ namespace RoomRacer.Online
 
         public bool IsServer => isServer && manager.IsListening;
         public bool IsConnected => manager != null && manager.IsConnectedClient;
+
+        /// <summary>Messages can go out right now.</summary>
+        public bool IsUp => manager != null && manager.IsListening && !manager.ShutdownInProgress;
 
         /// <summary>Everything from before is over, so something new can start.</summary>
         public bool IsFree => !manager.IsListening && !manager.ShutdownInProgress;

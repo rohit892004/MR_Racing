@@ -1,0 +1,25 @@
+{
+    "name": "RoomRacer.Store",
+    "rootNamespace": "RoomRacer",
+    "references": [
+        "RoomRacer.Game",
+        "Oculus.Platform"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ROOMRACER_PLATFORM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.meta.xr.sdk.platform",
+            "expression": "",
+            "define": "ROOMRACER_PLATFORM"
+        }
+    ],
+    "noEngineReferences": false
+}

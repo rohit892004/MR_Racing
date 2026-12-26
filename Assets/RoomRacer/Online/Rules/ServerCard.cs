@@ -65,7 +65,7 @@ namespace RoomRacer.Online
     public sealed class ServerCard
     {
         /// <summary>Both sides need the same one. Goes up when the messages change.</summary>
-        public const int Version = 2;
+        public const int Version = 4;
 
         /// <summary>New every time a server starts.</summary>
         public ulong id;

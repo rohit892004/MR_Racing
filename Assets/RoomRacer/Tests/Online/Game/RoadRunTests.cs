@@ -77,6 +77,37 @@ namespace RoomRacer.Tests
         }
 
         [Test]
+        public void TheCarsWaitWhereTheRoadIsLevelAndStraight()
+        {
+            // Two straights. In the middle of the first one there is a hill.
+            var points = new List<Vector3>();
+            void Add(float x, float y, float z) => points.Add(new Vector3(x, y, z));
+            Add(-1.4f, 0f, 1f); Add(-0.5f, 0f, 1f); Add(0f, 0.3f, 1f); Add(0.5f, 0f, 1f); Add(1.4f, 0f, 1f); Add(2.1f, 0f, 0f);
+            Add(1.4f, 0f, -1f); Add(0.5f, 0f, -1f); Add(-0.5f, 0f, -1f); Add(-1.4f, 0f, -1f); Add(-2.1f, 0f, 0f);
+            path.Build(points, true, settings, new Floor());
+            foreach (float metres in new[] { 20f, 40f, 60f })
+                foreach (int cars in new[] { 1, 3, 8 })
+                {
+                    float start = path.BestStart(StartGrid.Behind(cars - 1) + 0.15f);
+                    course.LayOut(path, start + metres);
+                    var run = new RoadRun(course, metres);
+                    Assert.AreEqual(0f, Mathf.DeltaAngle(start / path.Length * 360f, run.Start / path.Length * 360f), 0.2f);
+                    for (int i = 0; i < cars; i++)
+                    {
+                        TrackSample road = path.Evaluate(run.PlaceOf(-StartGrid.Behind(i)));
+                        Assert.Less(Vector3.Angle(road.up, Vector3.up), 3f, $"{metres} m, car {i + 1} of {cars} at {road.position}");
+                        Assert.Less(Mathf.Abs(road.bend), 0.6f, $"{metres} m, car {i + 1} of {cars} at {road.position}");
+                    }
+
+                    // The arches move with it, and the finish is still at the big one.
+                    Drive(run, path, -0.3f, metres - 0.1f);
+                    Assert.IsFalse(run.HasFinished);
+                    Drive(run, path, metres - 0.1f, metres + 0.1f);
+                    Assert.IsTrue(run.HasFinished);
+                }
+        }
+
+        [Test]
         public void InFrontOfTheStartLineTheWayIsBelowZero()
         {
             MakeRoad(1.3f);

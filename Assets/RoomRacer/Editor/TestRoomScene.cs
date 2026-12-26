@@ -26,7 +26,7 @@ namespace RoomRacer
 
             var help = new GameObject("Help", typeof(TestRoomHelp));
             TrackAssets.Fill(help.GetComponent<TestRoomHelp>(), "builder", builder.GetComponent<TrackBuilder>());
-            if (CarMaker.Exists)
+            if (CarMaker.IsReady())
             {
                 CarMaker.AddToScene();
                 GameMaker.AddToScene();

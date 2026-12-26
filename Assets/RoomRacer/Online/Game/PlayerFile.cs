@@ -11,6 +11,13 @@ namespace RoomRacer.Online
     {
         const string Prefix = "RoomRacer.online.";
 
+        /// <summary>Forgets who this was. The next time there is a new secret and a new name, and the game asks again.</summary>
+        public static void StartOver()
+        {
+            foreach (string one in new[] { "key", "name", "agreed" }) PlayerPrefs.DeleteKey(Prefix + one);
+            PlayerPrefs.Save();
+        }
+
         public static PlayerKey Key
         {
             get
@@ -40,6 +47,17 @@ namespace RoomRacer.Online
             set
             {
                 PlayerPrefs.SetInt(Prefix + "name", value.Number);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>The player knows what goes out of the headset, and said yes.</summary>
+        public static bool HasAgreed
+        {
+            get => PlayerPrefs.GetInt(Prefix + "agreed", 0) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(Prefix + "agreed", value ? 1 : 0);
                 PlayerPrefs.Save();
             }
         }
